@@ -100,14 +100,70 @@ API_Meta.CommandMaster={offset:Number.MAX_SAFE_INTEGER,lineCount:-1};
  *                     containers, locks & traps. Removed potential setTimeout() issues 
  *                     with asynchronous use of variable values – passed as parameters instead.
  *                     Fixed error when cs attribute 'trap-name' is missing or empty.
+ * v2.3.0  30/09/2023  Added drag & drop query attribute that adds an extra level of query to 
+ *                     drag & drop creature selection and returns variables based on the selection.
+ *                     Fixed parsing of {{prefix=...}} in drag & drop creature descriptions.
+ *                     Added new maths evaluation function to support new race 'query' variables.
+ *                     Add memorisation of random spells for spell-casting drag & drop creatures.
+ *                     Added new dice roll evaluator. Moved characterLevel() to library.
+ * v2.3.1  19/10/2023  Added "Token Image Quick Copy" --copyimg function. Added ^^gmid^^ field
+ *                     for container macros to support TokenMod --api-as parameter. Stop 
+ *                     specification of races not in the database for now. Ensured spell names
+ *                     in spell books are hyphenated to avoid inconsistencies.
+ * v2.3.2  20/10/2023  Added age: attribute as a condition value for Drag & Drop creature items.
+ *                     Improved the maths parser to iterate more deeply. Changed how 'GM-Roll' 
+ *                     flag builds GM rolls into container macros. Fixed hyphenation of 
+ *                     reviewed weapons, spells & powers.
+ * v3.0.0  01/10/2023  Added support for other character sheets & game systems.
+ *                     Moved parseData() to library.
+ * v3.1.0  16/12/2023  Modified to support AD&D1e character sheet and rule set. Fixed weapon 
+ *                     multi-hand parsing issue, clashing with % chance. Added library functions 
+ *                     to support different ways of specifying and displaying the class & level 
+ *                     on the character sheet. Fixed support for Drag & Drop creature hp ranges.
+ * v3.2.0  08/02/2024  Add proficiency list for AD&D1e version. Fix bug in some creature definitions 
+ *                     that listed weapons in-hand.
+ * v3.2.1  23/02/2024  Improved parseStr() handling of undefined or empty strings without erroring.
+ * v3.3.0  18/03/2024  Non-functional sequencing release to synchronise versions
+ * v3.4.0  18/03/2024  Non-functional sequencing release to synchronise versions
+ * v3.5.0  18/03/2024  Non-functional sequencing release to synchronise versions
+ * v3.5.1  03/08/2024  Fix scaling of container images to match page.
+ * v4.0.1  20/09/2024  Fix bug in container scaling. Add NPC management, including adding automatic
+ *                     rogue table completion with random level mods, and optional random equipment 
+ *                     and magic items added to items carried. Added weapon proficiencies for Creatures
+ *                     & NPCs, default to Proficient. Added Extra Strength calculation for strength of 18 
+ *                     (if specified for NPC - not class dependent). Corrected allocation of Spell Menu
+ *                     action button so all those able to cast spells have it. Allow query results in
+ *                     weapon, armour & item specifications for Creatures/NPCs.
+ * v4.0.2  02/04/2025  Made maths for Drag & Drop creature item quantities more flexible. Fixed bug in
+ *                     makeConvertSpellsMenu() which used an invalid field name. 
+ * v5.0.0  25/05/2025  Fixed issues with 'items:' equipment tag in class/race definitions. Added
+ *                     RemoveBlankLines() to tidy tables on creation or overwriting a new NPC.
+ *                     Added money to Drag & Drop attributes. Added weapon proficiency slot management,
+ *                     and proficiency training sequence support. Added support for Drag & Drop traders.
+ *                     Extended item conversion system to convert legacy Items table to multi-table
+ *                     approach and make better use of character sheet, and allow money management.
+ *                     Extended Drag & Drop "random" item to add item class specification as in
+ *                     "random(item-class):qty". Added --restock command to support trader inventory
+ *                     restocking. Fixed evalAttr issue with unbracketed calculations.
+ * v5.0.1  23/09/2025  Fixed non-responsive [Add all Owned Weapons] button on Add Proficiencies dialog.
+ *                     Added --noWaitMsg command to suppress spurious Please Wait messages.
+ * v5.0.2  17/10/2025  Fixed crash on calling !cmd without a command
+ * v5.0.3  23/10/2025  Fixed Priest class issue with bulk spell allocation
+ * v5.1.0  14/09/2025  Fix running makeConvertItemsMenu() for use with multiple selected tokens.
+ * v5.3.0  23/12/2025  Added creature magic resistance definitions. Added NPC definition data tag maa to 
+ *                     force a dexterity adjustment to ranged weapon attacks. Updated resolveData() and
+ *                     attrLookup() to use objects for optional parameters. Added Advantage/Disadvantage
+ *                     DM macro button.
+ * v5.3.1  30/05/2026  Corrected --add-treasure command display when None defined.  On first character sheet
+ *                     token drop ask GM what type of token it should be.
  */
  
-var CommandMaster = (function() {
+const CommandMaster = (function() {	// eslint-disable-line no-unused-vars
 	'use strict'; 
-	var version = '2.2.0',
+	var version = '5.3.1',
 		author = 'RED',
 		pending = null;
-	const lastUpdate = 1694598860;
+	const lastUpdate = 1778841222;
 
 	/*
 	 * Define redirections for functions moved to the RPGMaster library
@@ -116,11 +172,17 @@ var CommandMaster = (function() {
 	const getRPGMap = (...a) => libRPGMaster.getRPGMap(...a);
 	const getHandoutIDs = (...a) => libRPGMaster.getHandoutIDs(...a);
 	const setAttr = (...a) => libRPGMaster.setAttr(...a);
-	const attrLookup = (...a) => libRPGMaster.attrLookup(...a);
+	const attrLookup = (...a) => libRPGMaster.newAttrLookup(...a);
 	const getTableField = (...t) => libRPGMaster.getTableField(...t);
 	const getTable = (...t) => libRPGMaster.getTable(...t);
 	const getLvlTable = (...t) => libRPGMaster.getLvlTable(...t);
 	const initValues = (...v) => libRPGMaster.initValues(...v);
+	const getTableGroupField = (...t) => libRPGMaster.getTableGroupField(...t);
+	const getTableGroup = (...t) => libRPGMaster.getTableGroup(...t);
+	const getItemTable = (...t) => libRPGMaster.getItemTable(...t);
+	const indexTableGroup = (...t) => libRPGMaster.indexTableGroup(...t);
+	const tableGroupLookup = (...t) => libRPGMaster.tableGroupLookup(...t);
+	const tableGroupFind = (...t) => libRPGMaster.tableGroupFind(...t);
 	const setAbility = (...a) => libRPGMaster.setAbility(...a);
 	const abilityLookup = (...a) => libRPGMaster.abilityLookup(...a);
 	const doDisplayAbility = (...a) => libRPGMaster.doDisplayAbility(...a);
@@ -130,15 +192,33 @@ var CommandMaster = (function() {
 	const findThePlayer = (...a) => libRPGMaster.findThePlayer(...a);
 	const findCharacter = (...a) => libRPGMaster.findCharacter(...a);
 	const fixSenderId = (...a) => libRPGMaster.fixSenderId(...a);
+	const calcAttr = (...a) => libRPGMaster.calcAttr(...a);
+	const rollDice = (...a) => libRPGMaster.rollDice(...a);
+	const evalAttr = (...a) => libRPGMaster.evalAttr(...a);
 	const getCharacter = (...a) => libRPGMaster.getCharacter(...a);
 	const classObjects = (...a) => libRPGMaster.classObjects(...a);
-	const addMIspells = (...a) => libRPGMaster.addMIspells(...a);
+	const classAllowedItem = (...a) => libRPGMaster.classAllowedItem(...a);
+	const characterLevel = (...a) => libRPGMaster.characterLevel(...a);
+	const updateClassLevel = (...a) => libRPGMaster.updateClassLevel(...a);
+	const displayClassLevel = (...a) => libRPGMaster.displayClassLevel(...a);
+	const getShownType = (...a) => libRPGMaster.getShownType(...a);
+	const greyOutButtons = (...a) => libRPGMaster.greyOutButtons(...a);
 	const getMagicList = (...a) => libRPGMaster.getMagicList(...a);
+	const rogueLevelPoints = (...a) => libRPGMaster.rogueLevelPoints(...a);
+	const handleCheckThiefMods = (...a) => libRPGMaster.handleCheckThiefMods(...a);
 	const handleCheckSaves = (...a) => libRPGMaster.handleCheckSaves(...a);
 	const handleCheckWeapons = (...a) => libRPGMaster.handleCheckWeapons(...a);
-	const resolveData = (...a) => libRPGMaster.resolveData(...a);
+	const convertMoney = (...a) => libRPGMaster.convertMoney(...a);
+	const updateCoins = (...a) => libRPGMaster.updateCoins(...a);
+	const spendMoney = (...a) => libRPGMaster.spendMoney(...a);
+	const setCoin = (...a) => libRPGMaster.setCoin(...a);
+	const parseData = (...a) => libRPGMaster.parseData(...a);
+	const resolveData = (...a) => libRPGMaster.newResolveData(...a);
+	const caster = (...a) => libRPGMaster.caster(...a);
 	const findPower = (...a) => libRPGMaster.findPower(...a);
+	const handleSetNPCAttributes = (...a) => libRPGMaster.handleSetNPCAttributes(...a);
 	const handleGetBaseThac0 = (...a) => libRPGMaster.handleGetBaseThac0(...a);
+	const creatureWeapDefs = (...a) => libRPGMaster.creatureWeapDefs(...a);
 	const sendToWho = (...m) => libRPGMaster.sendToWho(...m);
 	const sendPublic = (...m) => libRPGMaster.sendPublic(...m);
 	const sendAPI = (...m) => libRPGMaster.sendAPI(...m);
@@ -163,15 +243,9 @@ var CommandMaster = (function() {
 		defaultTemplate:    'RPGMdefault',
 		warningTemplate:	'RPGMwarning',
 		menuTemplate:		'RPGMmenu',
+		messageTemplate:	'RPGMmessage',
 	};
 
-	/*
-	 * List of the "standard" RPGMaster databases to support identification of 
-	 * custom user databases and db entries to give priority to.
-	 */
-
-//	const stdDB = ['MU_Spells_DB','PR_Spells_DB','Powers_DB','MI_DB','MI_DB_Ammo','MI_DB_Armour','MI_DB_Light','MI_DB_Potions','MI_DB_Rings','MI_DB_Scrolls_Books','MI_DB_Wands_Staves_Rods','MI_DB_Weapons','Attacks_DB','Class_DB','Race-DB','Race-DB-Creatures'];
-	
 	/*
 	 * Handle for the Database Index, used for rapid access to the character 
 	 * sheet ability fields used to hold database items.
@@ -192,19 +266,45 @@ var CommandMaster = (function() {
 
 	var RPGMap = {};
 	
+	const design = {
+		turncolor: '#D8F9FF',
+		roundcolor: '#363574',
+		statuscolor: '#F0D6FF',
+		statusbgcolor: '#897A87',
+		statusbordercolor: '#430D3D',
+		edit_icon: 'https://s3.amazonaws.com/files.d20.io/images/11380920/W_Gy4BYGgzb7jGfclk0zVA/thumb.png?1439049597',
+		delete_icon: 'https://s3.amazonaws.com/files.d20.io/images/11381509/YcG-o2Q1-CrwKD_nXh5yAA/thumb.png?1439051579',
+		settings_icon: 'https://s3.amazonaws.com/files.d20.io/images/11920672/7a2wOvU1xjO-gK5kq5whgQ/thumb.png?1440940765', 
+		apply_icon: 'https://s3.amazonaws.com/files.d20.io/images/11407460/cmCi3B1N0s9jU6ul079JeA/thumb.png?1439137300',
+		open_img: 'https://s3.amazonaws.com/files.d20.io/images/355714477/jouzZ3bALliE0SV-1NWaNg/thumb.png?1692686089',
+		closed_img: 'https://s3.amazonaws.com/files.d20.io/images/355657918/NcpSVNL3LIpQPNxDcCBpog/thumb.png?1692651167|70|50',
+		grey_button: '"background-color: lightgrey; display: inline-block; border: 1px solid black; border-radius: 5px ; color: dimgrey; font-weight: extra-light; padding: 1px 5px;"',
+		dark_button: '"background-color: lightgrey; display: inline-block; border: 1px solid black; border-radius: 5px ; color: black; font-weight: normal; padding: 1px 5px;"',
+		selected_button: '"display: inline-block; background-color: white; border: 1px solid red;   border-radius: 5px ; color: red;     font-weight: bold; padding: 1px 5px;"',
+		green_button: '"display: inline-block; background-color: white;     border: 1px solid lime;  border-radius: 5px ; color: darkgreen; font-weight: bold; padding: 1px 5px;"',
+		boxed_number: '"display: inline-block; background-color: yellow; border: 1px solid blue; padding: 2px; color: black; font-weight: bold;"',
+//		grey_action: '&lt;span style="display: inline-block; background-color: lightgrey; border: 1px solid black; padding: 4px; color: dimgrey; font-weight: extra-light;"&gt;$1$2&lt;/span&gt;$4',
+		grey_action: '&lt;span style="display: inline-block; background-color: lightgrey; border: 1px solid black; padding: 4px; color: dimgrey; font-weight: extra-light;"&gt;$1&lt;/span&gt;$3',
+	};
+	
 	/*
 	 * CommandMaster related help handout information.
 	 */
 	
 	const handouts = Object.freeze({
 	CommandMaster_Help:	{name:'CommandMaster Help',
-						 version:3.01,
+						 version:4.03,
 						 avatar:'https://s3.amazonaws.com/files.d20.io/images/257656656/ckSHhNht7v3u60CRKonRTg/thumb.png?1638050703',
 						 bio:'<div style="font-weight: bold; text-align: center; border-bottom: 2px solid black;">'
-							+'<span style="font-weight: bold; font-size: 125%">CommandMaster Help v3.01</span>'
+							+'<span style="font-weight: bold; font-size: 125%">CommandMaster Help v4.03</span>'
 							+'</div>'
 							+'<div style="padding-left: 5px; padding-right: 5px; overflow: hidden;">'
 							+'<h1>Command Master API</h1>'
+							+'<h4>for CommandMaster  v'+version+' and later</h4>'
+
+							+'<h3><span style='+design.selected_button+'>New:</span> in this Help Handout</h3>'
+							+'<p><span style='+design.selected_button+'>New:</span> Added --add-treasure command to use DMG treasure tables to add random treasure to a character sheet.</p>'
+
 							+'<p>The CommandMaster API is part of the RPGMaster suite of APIs for Roll20, and manages the initialisation of a Campaign to use the RPGMaster APIs, communication and command syntax updates between the APIs and, most importantly for the DM, easy menu-driven setup of Tokens and Character Sheets to work with the APIs.</p>'
 							+'<h2>Syntax of CommandMaster calls</h2>'
 							+'<p>The CommandMaster API is called using !cmd.</p>'
@@ -214,12 +314,7 @@ var CommandMaster = (function() {
 							+'<p>Commands can be stacked in the call, for example:</p>'
 							+'<pre>!cmd --initialise --abilities</pre>'
 							+'<p>When specifying the commands in this document, parameters enclosed in square brackets [like this] are optional: the square brackets are not included when calling the command with an optional parameter, they are just for description purposes in this document.  Parameters that can be one of a small number of options have those options listed, separated by forward slash \'/\', meaning at least one of those listed must be provided (unless the parameter is also specified in [...] as optional): again, the slash \'/\' is not part of the command.  Parameters in UPPERCASE are literal, and must be spelt as shown (though their case is actually irrelevant).</p>'
-							+'<h3>Overriding the Controlling Player</h3>'
-							+'<p>When a command is sent to Roll20 APIs / Mods, Roll20 tries to work out which player or character sent the command and tells the API its findings. The API then uses this information to direct any output appropriately. However, when it is the API itself that is sending commands, such as from a <i>{{successcmd=...}}</i> or <i>{{failcmd=...}}</i> sequence in a RPGMdefault Roll Template, Roll20 sees the API as the originator of the command and sends output to the GM by default. This is not always the desired result.</p>'
-							+'<p>To overcome this, or when output is being misdirected for any other reason, a <b>Controlling Player Override Syntax</b> (otherwise known as a <i>SenderId Override</i>) has been introduced (for RPGMaster Suite APIs only, I\'m afraid), with the following command format:</p>'
-							+'<pre>!cmd [sender_override_id] --cmd1 args1... --cmd2 args2...</pre>'
-							+'<p>The optional <i>sender_override_id</i> (don\'t include the [...], that\'s just the syntax for "optional") can be a Roll20 player_id, character_id or token_id. The API will work out which it is. If a player_id, the commands output will be sent to that player when player output is appropriate, even if that player is not on-line (i.e. no-one will get it if they are not on-line). If a character_id or token_id, the API will look for a controlling player <i>who is on-line</i> and send appropriate output to them - if no controlling players are on-line, or the token/character is controlled by the GM, the GM will receive all output. If the ID passed does not represent a player, character or token, or if no ID is provided, the API will send appropriate output to whichever player Roll20 tells the API to send it to.</p>'
-							+'<br>'
+							+'[General API Help]'
 							+'<h2>How CommandMaster Works</h2>'
 							+'<p>The CommandMaster API coordinates other APIs in the RPGMaster API series and provides the DM with facilities to set the Campaign up to use them.  It will initialise a Campaign in Roll20 to use the RPGMaster series APIs.  APIs can register their commands with CommandMaster and, should they change in the future, CommandMaster will search all Character Sheets and databases for that command and offer the DM the option to automatically update any or all of those found to the new command structure of that API.  Selected Tokens and their associated Character Sheets can be set up with the correct Token Action Buttons, with spell-users given spells in their spell book, fighters given weapon proficiencies, setting saving throws correctly, and linking token circles to standard Character Sheet fields.</p>'
 							+'<h3>Initialising a Campaign</h3>'
@@ -230,6 +325,18 @@ var CommandMaster = (function() {
 							+'<p>Any API command can be registered with CommandMaster using the <b>--register</b> command.  This will allow the command registered to be added as a Token Action Button to Character Sheets by the   abilities command, and to be optionally updated in all Character Sheets wherever used should the details of the registration change.</p>'
 							+'<h3>Editing Character Sheet abilities</h3>'
 							+'<p><b>Danger:</b> this command is very powerful, and can ruin your campaign if mis-used!  The <b>--edit</b> command can be used to change any string in Character Sheet ability macros to any other string, using \'escaped\' characters to replace even the most complex strings.  However, use with care!</p>'
+							+'<h3><i>Drag & Drop</i> Services, NPCs and Creatures</h3>'
+							+'<p>CommandMaster can combine all its capabilities for managing character sheets to automatically populate a blank character sheet with data specific to an NPC of a particular race, class and level; an NPC Service Provider of services such as an Inn, a General Stores, or a Weapon Training School; or to make that character sheet represent a creature from <i>The Monsterous Compendium</i>. Data held in the <b>Race-DB-NPCs</b>, <b>Race-DB-Services</b> and <b>Race-DB-Creatures</b> databases is used to configure the blank character sheet, and the GM or game creator can add their own bespoke NPC, Service and creature definitions to their own databases to enhance and extend those provided in the same fashion as with other RPGMaster databases and APIs.  See the <i>Class Database Help</i> and <i>Race & Creature Database Help</i> handouts for more information.</p>'
+							+'<p>To create a <i>Drag & Drop</i> NPC, Service or Creature, add a blank character sheet to the Journal using the standard Roll20 [Character+] button at the top of the Roll20 Journal. Give the sheet a name and an image as desired, then close it. Drag the blank sheet onto the map surface to drop a token, select the token just dropped, and down the bottom of the Chat Window a dialog will have appeared, with options to select the [NPC], [Service] or [Creature] for the sheet. Use the buttons to select the NPC, Service or Creature you want from the Roll Queries that appear on screen, which may also ask for further information (such as level of the NPC, the profit margin for the Service, or age of the creature etc). <b>Be patient and wait for the API to set the character sheet up!</b> This is one of the most complex things you can ask RPGMaster APIs to do - just think how long it would take you to set up a character sheet manually... Once complete, a number of dialogs will appear in the Chat Window describing the characteristics of the NPC, Service or creature created. It is then necessary to click away from the token (de-select it) and then select it again to refresh the Action Buttons for the token. The token and character sheet can then be immediately used in play as that NPC, Service Provider or Creature.</p>'
+							+'<p>It is possible to re-write any character sheet as a different NPC, Service or Creature using the GM\'s [Token Setup] macro-menu button, or using the <b>!cmd --abilities</b> command, with the token representing the character sheet selected, and selecting the [Choose Race/Class] function on the displayed dialog. This displays the same dialog for selecting [NPC], [Service] or [Creature] as described above. The GM will be prompted for confirmation of over-writing an already populated sheet.</p>'
+							+'<h3><i>Drag & Drop</i> Containers</h3>'
+							+'<p><i>Drag & Drop</i> Containers work in a similar fashion to other <i>Drag & Drop</i> functions for setting up character sheets. Drop a blank character sheet onto a map to drop a token, ensure that token is selected, then go to the dialog that appears at the bottom of the Chat Window. Select the [Container] button, and a list of various types of container appears as a Roll Query from which you can select a type.  Then a new dialog appears in the Chat Window asking you to specify the characteristics of the container to create.  The container can have a lock of various types (e.g. a combination lock, a password lock, a simple key lock, etc.), and can be trapped with various types of trap (such as a poison dart trap, an explosive runes trap, etc).</p>'
+							+'<p>The types of container, and the macros used to drive the container\'s actions, are all defined in the <i>Locks-Traps-DB</i>. As with other RPGMaster databases, the GM or game creator can add their own containers, locks and traps by adding their own database. Refer to the <i>Locks and Traps Help</i> handout to get more information.</p>'
+							+'<h3><span style='+design.selected_button+'>Updated:</span> Weapon Proficiencies</h3>'
+							+'<p>New facilities have been provided to more effectively aid the GM and the players in managing character weapon proficiencies. Using the new Trading system (see the <i>MagicMaster Help</i> handout), Player Characters and NPCs can buy training to gain proficiency, specialisation and mastery in use of weapons. Gaining proficiencies is limited by numbers of slots, which can be automatically calculated by the APIs or left to numbers of slots set on the character sheet, depending on the RPGMaster configuration flags. Another configuration flag controls if weapon specialisation is limited to one weapon, or can be applied more widely.</p>'
+							+'<p>Fighting Styles are also supported, and can have slots allocated to them to become specialised (independently of weapon specialisation limits) or masterful in these fighting styles. Benefits of the style specialisation are applied appropriately.</p>'
+							+'<p>The Proficiencies tab on the character sheet has always been used by the RPGMaster APIs to drive the bonuses and penalties for use of various weapons. However, management of the tab has been improved for the GM, and the players also now have access to display the weapon proficiency table with a token selected under the [Other Actions] action button.</p>'
+							
 							+'<br>'
 							+'<h2>Command Index</h2>'
 							+'<h3>1. Campaign setup</h3>'
@@ -242,10 +349,12 @@ var CommandMaster = (function() {
 							+'--check-chars<br>'
 							+'--class-menu [token_id]<br>'
 							+'--add-spells [POWERS/MUSPELLS/PRSPELLS] | [level]<br>'
-							+'--add-profs<br>'
-							+'--set-prof  [NOT-PROF/PROFICIENT/SPECIALIST/MASTERY] | weapon | weapon-type<br>'
+							+'--add-profs [DISPLAY]<br>'
+							+'--set-prof [~][NOT-PROF/PROFICIENT/SPECIALIST/MASTERY] | weapon | weapon-type<br>'
 							+'--set-all-prof<br>'
-							+'--token-img [token_id]</pre>'
+							+'<span style='+design.selected_button+'>New:</span>--add-treasure [token_id]|treasure types|[multiplier]<br>'
+							+'--token-img [token_id]<br>'
+							+'--restock [token_id]</pre>'
 							+'<h3>3. Command and Ability maintenance</h3>'
 							+'<pre>--register action|description|api-call|api-command|parameters<br>'
 							+'--edit old-string | new-string</pre>'
@@ -304,22 +413,36 @@ var CommandMaster = (function() {
 							+'<p>Displays a menu allowing spells in the Spells Databases to be added to the Character Sheet(s) represented by the selected Token(s).  If no spell type and/or spell level is specified, the initial menu shown is for Level 1 Wizard spells (MUSPELLS). Buttons are shown on the menu that allow navigation to other levels, spell types and powers.  For <i>Priests</i>, a button is also provided to add every spell allowed for the Priest\'s Class to their spellbooks at all levels (of course, they will only be able to memorise those that their experience level allows them to). For all Character Classes that have <i>Powers</i> (or Power-like capabilities, such as Priestly <i>Turn Undead</i> or Paladin <i>Lay on Hands</i>), there is a button on the <i>Powers</i> menu to add Powers that the character\'s Class can have.</p>'
 							+'<p><b>Note:</b> adding spells / powers to a sheet does not mean the Character can immediately use them.  They must be <i>memorised</i> first.  Use the commands in the <b>MagicMaster API</b> to memorise spells and powers.</p>'
 							+'<h3>2.7 Choose weapon proficiencies</h3>'
-							+'<pre>--add-profs</pre>'
-							+'<p>Displays a menu from which to select proficiencies and level of proficiency for any weapons in the Weapon Databases for the Character Sheet(s) represented by the selected tokens.  Also provides a button for making the Character proficient in all weapons carried (i.e. those currently in their Item table).</p>'
-							+'<p>All current proficiencies are displayed, with the proficiency level of each, which can be changed or removed.  It is also now possible to select proficiencies in <b>Fighting Styles</b> as introduced by <i>The Complete Fighter\'s Handbook</i>: these can be found under the <i>Choose Style</i> button, and can also be set as Proficient or Specialised.  Selecting a Fighting Style proficiency grants benefits as defined in the Handbook, or as modified by the DM - see the <i>Styles Database Help</i> handout for more information.</p>'
-							+'<p><b>Note:</b> this does more than just entering the weapon in the proficiency table.  It adds the <i>weapon group</i> that the weapon belongs to as a field to the table (see weapon database help handouts for details), which is then used by the <b>AttackMaster API</b> to manage <i>related weapon</i> attacks and give the correct proficiency bonuses or penalties for the class and weapon used.</p>'
+							+'<pre>--add-profs [DISPLAY]</pre>'
+							+'<p>Displays a menu from which to display or select proficiencies and level of proficiency for any weapons in the Weapon Databases for the Character Sheet(s) represented by the selected tokens.  Also provides a button for making the Character proficient in all weapons carried (i.e. those currently in their Item table).</p>'
+							+'<p>All current proficiencies are displayed, with the proficiency level of each. If the optional DISPLAY parameter is used, or the command is used by anyone other than a GM, that is all this command displays. Used by the GM, the dialog can change or remove proficiencies.  It is also now possible for the GM to select proficiencies in <b>Fighting Styles</b> as introduced by <i>The Complete Fighter\'s Handbook</i>: these can be found under the <i>Choose Style</i> button, and can also be set as Proficient or Specialised.  Selecting a Fighting Style proficiency grants benefits as defined in the Handbook, or as modified by the DM - see the <i>Styles Database Help</i> handout for more information.</p>'
+							+'<p>RPGMaster configuration options (accessed via the <b>!attk --config</b> command) control if numbers of slots are controlled by the RPGMaster system, or are read from the character sheet. Another option restricts weapon specialisation / mastery to just one weapon (as per the AD&D 2e rules) or removes this restriction, perhaps for high level campaigns.</p>'
+							+'<p><b>Note:</b> this does more than just entering the weapon in the proficiency table.  It adds the <i>weapon group</i> that the weapon belongs to as a field to the table (see weapon database help handouts for details), to manage <i>related weapon</i> attacks, as well as linking to fighting styles and providing information for style validity with weapons in use.</p>'
 							+'<h3>2.8 Set weapon proficiencies</h3>'
-							+'<pre>--set-prof  [NOT-PROF/PROFICIENT/SPECIALIST/MASTERY] | weapon | weapon-type </pre>'
-							+'<p>Sets a specific weapon proficiency to a named level.  If the proficiency level is omitted, PROFICIENT is assumed.  If the weapon already exists in the proficiencies table, the existing proficiency level is updated to that specified.  Otherwise, the weapon (and its weapon group) are added to the table at the specified level.</p>'
-							+'<p><b>Note:</b> this does more than just entering the weapon in the proficiency table.  It adds the weapon group that the weapon belongs to as a field to the table (see weapon database help handouts for details), which is then used by the AttackMaster API to manage related weapon attacks and give the correct proficiency bonuses or penalties for the class and weapon used.</p>'
+							+'<pre>--set-prof  [~][NOT-PROF/PROFICIENT/SPECIALIST/MASTERY] | weapon or fighting-style | weapon-type </pre>'
+							+'<p>Attempts to set a specific weapon proficiency to a named level.  If the proficiency level is omitted, PROFICIENT is assumed. If the proficiency level is preceeded by a tilde (\'~\') checks on the validity of the proficiency level requested (such as number of slots available, previous proficiency level attained etc.) are ignored. The checks are also controlled by an RPGMaster configuration option.</p>'
+							+'<p>If the proficiency requested is not preceeded by a tilde, the API works as if the character is undergoing training - that is, they need to start as Proficient, then be trained to be a Specialist, before being trained to gain Mastery. Also, the character will have a limited number of weapon proficiency slots, set by their class and level (see the <i>Class Database Help</i> handout), which are consumed by gaining proficiency levels. Different weapons (such as bows) may use more slots than others (see <i>Item Database Help</i> handout). Using the tilde will override these checks and just set the proficiencies as requested - the DM proficiency tools use the tilde in the command to achieve this.</p>'
+							+'<p>If the weapon specified is not currently Proficient (has the <i>expert</i> tick-box set in the proficiencies table on the character sheet) and the character has enough slots remaining to gain the proficiency, the weapon will be added and, if checks are enabled, the proficiency level set to Proficient regardless of the level requested. Further requests to set proficiency levels for this weapon will only work one level of proficiency improvement at a time, Proficient > Specialist > Mastery, unless the tilde is used.</p>'
+							+'<p>The proficiencies can include proficiencies in Fighting Styles, such as Two Weapon Style or Bowyer Style, including becoming Specialist or gaining Mastery of a fighting style. These fighting styles at higher levels of proficiency bestow advantages to the character\'s attacks. Certain classes are limited in which fighting styles are available to them, and how many styles they can gain Specialism in. See <i>The Complete Fighter\'s Handbook</i> for more information on fighting styles.</p>'
+							+'<p><b>Note:</b> this does more than just entering the weapon in the proficiency table.  It adds the weapon group that the weapon belongs to as a field to the table (see weapon database help handouts for details), which is then used by the AttackMaster API to manage related weapon attacks and give the correct proficiency bonuses or penalties for the class and weapon used, and for fighting styles updates additional hidden tables that control attack bonuses.</p>'
 							+'<h3>2.9 Add proficiencies for all carried weapons</h3>'
 							+'<pre>--set-all-prof</pre>'
 							+'<p>Adds all currently carried weapons (those in the Items table) to PROFICIENT, saving them and their <i>weapon group</i> to the weapon proficiency table.  Those weapons found that are already in the table are reset to PROFICIENT (overwriting any existing different proficiency level).  Any other proficiencies already in the table are not altered.</p>'
 							+'<p><b>Note:</b> this command always adds a weapon proficiency called <i>innate</i>.  This proficiency is used for attacks with innate weapons, such as claws and bites, but also for spells that require a <i>touch attack</i>.  Indeed, to make this even more specific, the weapons database distributed with the AttackMaster and MagicMaster APIs includes a weapon called <i>Touch</i>.</p>'
 							+'<p><b>Tip:</b> if using the <b>MagicMaster API</b> then running the <b>!magic --gm-edit-mi</b> command and adding weapons before running this command can speed up setting up character sheets.</p>'
-							+'<h3>2.10 Change container images & variables</h3>'
+							+'<h3><span style='+design.selected_button+'>New:</span> 2.10 Add Treasure using DMG Treasure Tables</h3>'
+							+'<pre>--add-treasure [token_id]|[treasure types]|[multiplier]</pre>'
+							+'<p>Takes an optional token ID (defaults to currently selected token), an optional treasure qty/type string (displays menu if not provided), and an optional multiplier (defaults to 1).</p>'
+							+'<p>The Dungeon Master\'s Guide includes tables to randomly generate various types of treasure, and creature specifications in the Monsterous Compendium include the descriptors as to which random tables to use and to what quantity. This command uses these tables (held in the RPGMaster databases) to generate random treasure.</p>'
+							+'<p>Treasure Types as a string consists of one or more letters which match DMG Table 84 rows. Each letter in the string can (optionally) be preceeded by a number whih as a quantity multiplier for the next letter (defaults to 1). For example, the string "2L5NV" would generate two lots of treasure type L, five lots of treasure type N, and one lot of treasure type V.</p>'
+							+'<p>The multiplier is a general overall multiplier that will apply to the Treasure Type string.</p>'
+							+'<h3>2.11 Change container images & variables</h3>'
 							+'<pre>--token-img [token_id]</pre>'
 							+'<p>Displays a menu for changing the images and variables used for containers. The optional token_id (defaults to the selected token) must represent a character sheet, and the dialog expects it to be a character sheet of a container, potentially one set up using the <i>Drag & Drop</i> container functionality. Containers set up using <i>Drag & Drop</i> will have information about the use of images and variables in the "Bio" tab of the Character Sheet.</p>'
+							+'<h3>2.12 Restock items</h3>'
+							+'<pre>--restock [token_id]</pre>'
+							+'<p>For <i>Drag & Drop</i> NPCs, Service Providers and Creatures, this command will re-apply the Item rules specified in their database specification to restock their items held. This is especially useful for Traders, such as the Inn, the General Store and the Forge, as well as for Training Schools, such as the Sword Master School or Archery School, where training coarses can get fully booked!</p>'
+							+'<p><b>Warning:</b> This command first deletes all the held items in the character sheet represented by the selected token(s) before generating new entries.  Be sure you want to do this before using. For Service Providers, executing a <i>rest</i> for them (using an action button or the <b>!magic --rest</b> command) will automatically call the --restock command.</p>'
 							+'<h2>3. Command and Ability maintenance</h2>'
 							+'<h3>3.1 Register an API command</h3>'
 							+'<pre>--register action|description|api-call|api-command|parameters</pre>'
@@ -755,9 +878,13 @@ var CommandMaster = (function() {
 	var clTypeLists;
 	var miTypeLists;
 	var spTypeLists;
+	var classMap;
 	var reSpellSpecs;
 	var reClassSpecs;
 	var reAttr;
+	var reWeapSpecs;
+	var reNPCThiefSpecs;
+	var rogueSkills;
 	var baseThac0table;
 	
 	const PR_Enum = Object.freeze({
@@ -766,10 +893,13 @@ var CommandMaster = (function() {
 	});
 	
 	const messages = Object.freeze({
-		noChar: '&{template:'+fields.warningTemplate+'} {{name=^^tname^^\'s\nMagic Items Bag}}{{desc=^^tname^^ does not have an associated Character Sheet, and so cannot attack}}',
-		initMsg: '&{template:'+fields.menuTemplate+'} {{name=Initialisation Complete}}{{desc=Initialisation complete.  Command macros created.  Go to Macro tab (next to the cog at the top of the Chat window), and select them to show In Bar, and turn on the Macro Quick Bar.  Then start by dragging some characters on to the map to create tokens, and use Token-setup and Add-Items on each}}',
-		waitMsg: '&{template:'+fields.warningTemplate+'} {{name=Please Wait}}{{desc=Gathering data. Please wait for the menu to appear.}}',
-		convMsg: '&{template:'+fields.warningTemplate+'} {{name=Sheet Conversion}}{{Section1=You are about to convert the selected sheets to work with RPGMaster. This will move data from current tables and other places where it has previously been entered, and move it to where RPGMaster can make use of it. This means that the Character Sheets will probably become unusable in the way you were previously playing. <span style="color:red">***This cannot be undone!***</span> **It is highly recommended that you make copies of the Character Sheets before converting them** or, even better, make a complete copy of the campaign to use with RPGMaster in case you wish to reload any part from a previous version.}}',
+		noChar:	'&{template:'+fields.warningTemplate+'} {{name=^^tname^^\'s\nMagic Items Bag}}{{desc=^^tname^^ does not have an associated Character Sheet, and so cannot attack}}',
+		initMsg:'&{template:'+fields.menuTemplate+'} {{name=Initialisation Complete}}{{desc=Initialisation complete.  Command macros created.  Go to Macro tab (next to the cog at the top of the Chat window), and select them to show In Bar, and turn on the Macro Quick Bar.  Then start by dragging some characters on to the map to create tokens, and use Token-setup and Add-Items on each}}',
+		waitMsg:'&{template:'+fields.warningTemplate+'} {{name=Please Wait}}{{desc=Gathering data. Please wait for the menu to appear.}}',
+		convMsg:'&{template:'+fields.warningTemplate+'} {{name=Sheet Conversion}}{{Section1=You are about to convert the selected sheets to work with RPGMaster. This will move data from current tables and other places where it has previously been entered, and move it to where RPGMaster can make use of it. This means that the Character Sheets will probably become unusable in the way you were previously playing. <span style="color:red">***This cannot be undone!***</span> **It is highly recommended that you make copies of the Character Sheets before converting them** or, even better, make a complete copy of the campaign to use with RPGMaster in case you wish to reload any part from a previous version.}}',
+		imgMsg:	'&{template:'+fields.warningTemplate+'}{{name=Can\'t Copy Marketplace Image}}{{desc=Unfortunately, it is not possible to use a token image quick copy to copy an image from a token with a marketplace image. Please select a token with an image from your own image library.}}',
+		notRetail: '&{template:'+fields.warningTemplate+'}{{name=Not a Retailer}}{{desc=This token does not represent a retailer who can restock their inventory. Try a different one.}}',
+		noToken:'No token selected, or the selected token does not represent a valid character sheet. Please select a valid token before proceeding.',
 	});
 	
 	const MenuState = Object.freeze({
@@ -813,10 +943,16 @@ var CommandMaster = (function() {
 		LEVEL_PSI:			'LEVEL_PSI',
 		RACE:				'RACE',
 		CREATURE:			'CREATURE',
+		NPC:				'NPC',
+		SERVICE:			'SERVICE',
 		CONTAINER:			'CONTAINER',
+		CREATURE_CKD:		'CREATURE_CKD',
+		CONTAINER_CKD:		'CONTAINER_CKD',
 		RESET_CONTAINER:	'RESET_CONTAINER',
 		TRAPTYPE:			'TRAPTYPE',
 		LOCKTYPE:			'LOCKTYPE',
+		SET_CLASS:			'SET_CLASS',
+		SET_CLASS_TYPE:		'SET_CLASS_TYPE',
 		REVIEW_CLASS:		'REVIEW_CLASS',
 		REVIEW_RACE:		'REVIEW_RACE',
 		REVIEW_STYLE:		'REVIEW_STYLE',
@@ -850,9 +986,15 @@ var CommandMaster = (function() {
 		FROMITEM:			'FROMITEM',
 		TOITEM:				'TOITEM',
 		STORE_ITEM:			'STORE_ITEM',
+		SORT_ITEMS:			'SORT_ITEMS',
 		REVIEW_ITEM:		'REVIEW_ITEM',
 		ITEMCONV_MENU:		'ITEMCONV_MENU',
 		TOKEN_IMG:			'TOKEN_IMG',
+		EDITATTK_SPEED:		'EDITATTK_SPEED',
+		EDITATTK_DMG:		'EDITATTK_DMG',
+		EDITATTK_TYPE:		'EDITATTK_TYPE',
+		EDITATTK_NAME:		'EDITATTK_NAME',
+		EDITATTK_CONFIRM:	'EDITATTK_CONFIRM',
 	});
 		
 	/*
@@ -881,8 +1023,13 @@ var CommandMaster = (function() {
 	const reIgnore = /[\s\-\_]*/gi;
 	const reInvalid = /[\'\"\[\]\(\)\|\$\%\@\?\{\}\\]/g;
 	const reAction = /abilitydata\s*=\s*\[[^\]]*?action:([01]).*?[,\]]/im;
+	const reDiceSpec = /(\d+)(?:d(\d+))?([-+]\d+(?:d\d+)?(?:[-+]\d+)?)?(?:r(\d+))?/i;
+	const reMod = /([-+]\d+)(?:d(\d+))?([-+]\d+)?/i;
+	const reRaceData = /}}\s*?RaceData\s*?=.*?{{/im;
+	const reItemData = /}}[\s\w\-]*?(?<!tohit|dmg|ammo|range)data\s*?=\s*?\[.+?\][\s,]*?{{/im;
+
 	
-	const	replacers = [
+	const	replacers = Object.freeze([
 			[/\\api;?/g, "!"],
 			[/\\lbrc;?/g, "{"],
 			[/\\rbrc;?/g, "}"],
@@ -907,56 +1054,34 @@ var CommandMaster = (function() {
 			[/\\rpar;?/g, ")"],
 			[/\\cr;?/g, "\n"],
 			[/\\comma;?/g, ","],
-		];
+		]);
 		
-	const encoders = [
+	const encoders = Object.freeze([
 			[/\r?\n/gm,'\\n'],
 			[/'/gm,"\\'"],
 			[/&/gm,"\\\\amp;"],
 			[/>/gm,"\\\\gt;"],
 			[/</gm,"\\\\lt;"]
-		];
+		]);
 
 	const reRepeatingTable = /^(repeating_.*)_\$(\d+)_.*$/;
 
+	const stackable = ['charged','uncharged','cursed','change-each','cursed+change-each'];
+	const splitable = ['charged','uncharged','splitable','cursed','change-each','cursed+change-each'];
+
 	const reEquipSpecs = {
-		prime:		{field:'prime',def:'',re:/[\[,\s]prime:([\s\w\-\+\:]+?)[,\]]/i},
-		offhand:	{field:'offhand',def:'',re:/[\[,\s]offhand:([\s\w\-\+\:]+?)[,\]]/i},
-		both:		{field:'both',def:'',re:/[\[,\s]both:([\s\w\-\+\:]+?)[,\]]/i},
-		others:		{field:'other',def:'',re:/[\[,\s]others:([\s\w\-\+\:\|]+?)[,\]]/i},
-		items:		{field:'items',def:'',re:/[\[,\s]items:([\s\w\-\+\:\|]+?)[,\]]/i},
-		hand:		{field:'chance',def:3,re:/[\[,\s]\hand:(\d+)[,\s\]]/i},
+		prime:		{field:'prime',def:'',re:/[\[,\s]prime:(.+?)[,\]]/i},
+		offhand:	{field:'offhand',def:'',re:/[\[,\s]offhand:(.+?)[,\]]/i},
+		both:		{field:'both',def:'',re:/[\[,\s]both:(.+?)[,\]]/i},
+		others:		{field:'other',def:'',re:/[\[,\s]others:(.+?)[,\]]/i},
+		items:		{field:'items',def:'',re:/[\[,\s]items:(.+?)[,\]]/i},
+		hand:		{field:'hand',def:3,re:/[\[,\s]\hand:(\d+)[,\s\]]/i},
 		cl:			{field:'spell',def:'',re:/[\[,\s]cl:(PR|MU|PW|WP|AC|MI)[,\s\]]/i},
 		sp:			{field:'speed',def:0,re:/[\[,\s]sp:([d\d\+\-]+?)[,\s\]]/i},
-		qty:		{field:'qty',def:1,re:/[\[,\s]qty:([d\d\+\-]+?)[,\s\]]/i},
+		qty:		{field:'qty',def:1,re:/[\[,\s]qty:([\w\d\+\-\*\/\^\.\(\)]+?)[,\s\]]/i},
 		chance:		{field:'chance',def:1,re:/[\[,\s]%:(\d+)[,\s\]]/i},
+		age:		{field:'age',def:0,re:/[\[,\s]age:([d\d\+\-]+?)[,\s\]]/i},
 	};
-/*	const reAttr = Object.freeze ({
-		intel:		{field:'intel',def:'3:18',re:/[:\s\|]?int\s*=\s*([\s\d]+?(?:\:[\s\d]+?)?)[\|,\]]/i},
-		cac:		{field:'cac',def:'',re:/[:\s\|]?c?ac\s*=\s*(.+?(?:\:[\s\d]+?)?)[\|,\]]/i},
-		mov:		{field:'mov',def:'',re:/[:\s\|]?mov\s*=\s*(.*?(?:\:[\s\d]+?)?)[\|,\]]/i},
-		fly:		{field:'fly',def:'',re:/[:\s\|]?fly\s*=\s*(.*?)[\|,\]]/i},
-		swim:		{field:'swim',def:'',re:/[:\s\|]?sw(?:im)?\s*=\s*(.*?)[\|,\]]/i},
-		tohit:		{field:'tohit',def:'',re:/[:\s\|]?tohit\s*=\s*([-+]?\d+?)[\|,\]]/i},
-		dmg:		{field:'dmg',def:'',re:/[:\s\|]?dmg\s*=\s*([-+]?\d+?)[\|,\]]/i},
-		dexdef:		{field:'dexdef',def:'',re:/[:\s\|]?dexdef\s*=\s*([-+]?\d+?)[\|,\]]/i},
-		crith:		{field:'crith',def:'20',re:/[:\s\|]?ch\s*=\s*(\d+?)[\|,\]]/i},
-		critm:		{field:'critm',def:'1',re:/[:\s\|]?cm\s*=\s*(\d+?)[\|,\]]/i},
-		hd:			{field:'hd',def:'',re:/[:\s\|]?hd\s*=\s*(\d[dr\d\+\-]*?)[\|,\]]/i},
-		hp:			{field:'hp',def:'',re:/[:\s\|]?hp\s*=\s*(\d*?)[\|,\]]/i},
-		regen:		{field:'regen',def:'',re:/[:\s\|]?regen\s*=\s*(\d*?)[\|,\]]/i},
-		thac0:		{field:'thac0',def:'',re:/[:\s\|]?thac0\s*=\s*([\d\+\-]+?)[\|,\]]/i},
-		size:		{field:'size',def:'M',re:/[:\s\|]?size\s*=\s*([TSMLHG])[\|,\]]/i},
-		attk1:		{field:'attk1',def:'',re:/[:\s\|]?attk1\s*=\s*(.*?)[\|,\]]/i},
-		attk2:		{field:'attk2',def:'',re:/[:\s\|]?attk2\s*=\s*(.*?)[\|,\]]/i},
-		attk3:		{field:'attk3',def:'',re:/[:\s\|]?attk3\s*=\s*(.*?)[\|,\]]/i},
-		attkmsg:	{field:'attkmsg',def:'',re:/[:\s\|]?attkmsg\s*=\s*(.*?)[\|,\]]/i},
-		dmgmsg:		{field:'dmgmsg',def:'',re:/[:\s\|]?dmgmsg\s*=\s*(.*?)[\|,\]]/i},
-		speed:		{field:'speed',def:'',re:/[:\s\|]?sp\s*=\s*([\d\+\-]+?)[\|,\]]/i},
-		cl:			{field:'cl',def:'',re:/[:\s\|]?cl\s*=\s*([-\:\w]*?)[\|,\]]/i},
-		lv:			{field:'lv',def:'',re:/[:\s\|]?lv\s*=\s*([\d]*?)[\|,\]]/i},
-	});
-*/	
 	const std = Object.freeze({
 		init_menu:		{api:'init',action:'Do_Initiative'},
 		init_mon_menu:  {api:'init',action:'Do_Complex_Monster_Init'},
@@ -983,24 +1108,6 @@ var CommandMaster = (function() {
 		reVersion:			/v(\d+)\.(\d+)\.(\d+)/i,
 	});
 	
-	const design = {
-		turncolor: '#D8F9FF',
-		roundcolor: '#363574',
-		statuscolor: '#F0D6FF',
-		statusbgcolor: '#897A87',
-		statusbordercolor: '#430D3D',
-		edit_icon: 'https://s3.amazonaws.com/files.d20.io/images/11380920/W_Gy4BYGgzb7jGfclk0zVA/thumb.png?1439049597',
-		delete_icon: 'https://s3.amazonaws.com/files.d20.io/images/11381509/YcG-o2Q1-CrwKD_nXh5yAA/thumb.png?1439051579',
-		settings_icon: 'https://s3.amazonaws.com/files.d20.io/images/11920672/7a2wOvU1xjO-gK5kq5whgQ/thumb.png?1440940765', 
-		apply_icon: 'https://s3.amazonaws.com/files.d20.io/images/11407460/cmCi3B1N0s9jU6ul079JeA/thumb.png?1439137300',
-		open_img: 'https://s3.amazonaws.com/files.d20.io/images/355714477/jouzZ3bALliE0SV-1NWaNg/thumb.png?1692686089',
-		closed_img: 'https://s3.amazonaws.com/files.d20.io/images/355657918/NcpSVNL3LIpQPNxDcCBpog/thumb.png?1692651167|70|50',
-		grey_button: '"display: inline-block; background-color: lightgrey; border: 1px solid black; padding: 4px; color: dimgrey; font-weight: extra-light;"',
-		dark_button: '"display: inline-block; background-color: lightgrey; border: 1px solid black; padding: 4px; color: black; font-weight: normal;"',
-		selected_button: '"display: inline-block; background-color: white; border: 1px solid red; padding: 4px; color: red; font-weight: bold;"',
-		boxed_number: '"display: inline-block; background-color: yellow; border: 1px solid blue; padding: 2px; color: black; font-weight: bold;"'
-	};
-	
 	var flags = {
 		feedbackName: 'CommandMaster',
 		feedbackImg:  'https://s3.amazonaws.com/files.d20.io/images/11514664/jfQMTRqrT75QfmaD98BQMQ/thumb.png?1439491849',
@@ -1014,6 +1121,12 @@ var CommandMaster = (function() {
 		noWaitMsg: true,
 	};
 	
+	var	attacks = {
+		attk1: false,
+		attk2: false,
+		attk3: false,
+	};
+	
 	var parsedCmds = false,
 		apiCommands = {},
 		apiDBs = {magic:false,attk:false},
@@ -1023,9 +1136,11 @@ var CommandMaster = (function() {
 		asked = [],
 		changedAbility = '',
 		checkForChangedCmds = false,
-		msg_orig = {};
-		
-	var CommandMaster_tmp = (function() {
+		msg_orig = {},
+		time = Date.now();
+
+/*		
+	const CommandMaster_tmp = (function() {
 		var templates = {
 			button: _.template('<a style="display: inline-block; font-size: 100%; color: black; padding: 3px 3px 3px 3px; margin: 2px 2px 2px 2px; border: 1px solid black; border-radius: 0.5em; font-weight: bold; text-shadow: -1px -1px 1px #FFF, 1px -1px 1px #FFF, -1px 1px 1px #FFF, 1px 1px 1px #FFF; background-color: #C7D0D2;" href="<%= command %>"><%= text %></a>'),
 			confirm_box: _.template('<div style="font-weight: bold; background-color: #FFF; text-align: center; box-shadow: rgba(0,0,0,0.4) 3px 3px; border-radius: 1em; border: 1px solid black; margin: 5px 5px 5px 5px; padding: 2px 2px 2px 2px;">'
@@ -1073,7 +1188,7 @@ var CommandMaster = (function() {
 	/**
 	 * Init
 	 */
-	var init = function() {
+	const init = function() {
 		try {
 			if (!state.CommandMaster)
 				{state.CommandMaster = {};}
@@ -1100,14 +1215,19 @@ var CommandMaster = (function() {
 			clTypeLists = RPGMap.clTypeLists;
 			miTypeLists = RPGMap.miTypeLists;
 			spTypeLists = RPGMap.spTypeLists;
+			classMap = RPGMap.classMap;
 			reSpellSpecs = RPGMap.reSpellSpecs;
 			reClassSpecs = RPGMap.reClassSpecs;
 			reAttr = RPGMap.reAttr;
+			reWeapSpecs = RPGMap.reWeapSpecs;
+			reNPCThiefSpecs = RPGMap.reNPCThiefSpecs;
+			rogueSkills = RPGMap.rogueSkills;
 			baseThac0table = RPGMap.baseThac0table;
 			dbNames = RPGMap.dbNames;
+			
 			DBindex = undefined;
 			flags.noWaitMsg = true;
-			setTimeout( () => {flags.noWaitMsg = false}, 5000 );
+			setTimeout( () => {flags.noWaitMsg = false}, 10000 );
 
 			if (_.isUndefined(state.RPGMaster.tokenFields)) {
 				state.RPGMaster.tokenFields = [fields.AC[0],fields.Thac0_base[0],fields.HP[0]];
@@ -1141,7 +1261,7 @@ var CommandMaster = (function() {
 	 * by Joe Singhaus and C Levett.
 	**/
 
-	var processInlinerolls = function (msg) {
+	const processInlinerolls = function (msg) {
 		if (msg.inlinerolls && msg.inlinerolls.length) {
 			return msg.inlinerolls.map(v => {
 				const ti = v.results.rolls.filter(v2 => v2.table)
@@ -1166,36 +1286,32 @@ var CommandMaster = (function() {
 
 	var sendDebug = function(msg) {
 		if (!!state.CommandMaster.debug) {
-			var player = getObj('player',state.CommandMaster.debug),
-				to;
-			if (player) {
-				to = '/w "' + player.get('_displayname') + '" ';
-			} else 
-				{throw ('sendDebug could not find player');}
-			if (!msg)
-				{msg = 'No debug msg';}
-			sendChat('CommandMaster Debug',to + '<span style="color: red; font-weight: bold;">'+msg+'</span>',null,(flags.archive ? null:{noarchive:true})); 
+			if (playerIsGM(state.CommandMaster.debug)) {
+				log('CommandMaster Debug: '+msg);
+			} else {
+				const player = getObj('player',state.CommandMaster.debug);
+				if (!player) throw ('sendDebug could not find player');
+				const to = '/w "' + player.get('_displayname') + '" ';
+				if (!msg)
+					{msg = 'No debug msg';}
+				sendChat('CommandMaster Debug',to + '<span style="color: red; font-weight: bold;">'+msg+'</span>',null,(flags.archive ? null:{noarchive:true})); 
+			};
 		};
 	}; 
 	
-	var doSetDebug = function(args,senderId) {
-		var player = getObj('player',senderId),
-			playerName;
-		if (player) {
-			playerName = player.get('_displayname');
-		}
-		else 
-			{throw ('doSetDebug could not find player: ' + args);}
+	const doSetDebug = function(args,senderId) {
+		const player = getObj('player',senderId);
+		if (!player) throw ('doSetDebug could not find player: ' + args);
 		if (!!args && args.indexOf('off') != 0) {
 			state.CommandMaster.debug = senderId;
-			sendResponseError(senderId,'CommandMaster Debug set on for ' + playerName,'CommandMaster Debug');
+			sendResponseError(senderId,'CommandMaster Debug set on for ' + player.get('_displayname'),'CommandMaster Debug');
 			sendDebug('Debugging turned on');
 		} else {
 			sendResponseError(senderId,'CommandMaster Debugging turned off','CommandMaster Debug');
 			state.CommandMaster.debug = false;
 		}
 	};
-
+	
 // -------------------------------------------- utility functions ----------------------------------------------
 
 	/**
@@ -1204,7 +1320,7 @@ var CommandMaster = (function() {
 	 **/
 	 
 	var issueHandshakeQuery = function( api, cmd ) {
-		var handshake = '!'+api+' --hsq cmd'+((cmd && cmd.length) ? ('|'+cmd) : '');
+		var handshake = '!'+api+' --noWaitMsg --hsq cmd'+((cmd && cmd.length) ? ('|'+cmd) : '');
 		sendAPI(handshake);
 		if (_.isUndefined(apiCommands[api])) apiCommands[api] = {};
 		apiCommands[api].exists = false;
@@ -1220,10 +1336,10 @@ var CommandMaster = (function() {
 			players = findObjs({ _type:'player' });
 
 		if (players.length !== 0) {
-			if (!_.isUndefined(playerGM = _.find(players, function(p) {
-				var player = p;
+			if (!_.isUndefined(playerGM = _.find(players, function(player) {
 				if (player) {
 					if (playerIsGM(player.id)) {
+						state.CommandMaster.gmID = player.id;
 						return player.id;
 					}
 				}
@@ -1231,8 +1347,15 @@ var CommandMaster = (function() {
 				return playerGM.id;
 			}
 		}
-		return undefined;
+		return state.CommandMaster.gmID;
 	}
+
+	/*
+	 * Function to return the msVersion of the Character Sheet
+	 * i.e. which versions of MagicMaster it is matched to
+	 */
+
+	const csVer = (charCS) => parseFloat(((attrLookup( charCS, fields.msVersion ) || '1.5').match(/^\d+\.?\d*/) || ['1.5'])[0]) || 1.5;
 	
 /* ------------------------------------------------ Database & Handout Functions -------------------------------------------- */
 	
@@ -1261,7 +1384,7 @@ var CommandMaster = (function() {
 	 * Function to return an object specifying what APIs have 
 	 * registered with CommandMaster.
 	 */
-	 
+/*	 
 	var getRegistrations = function() {
 		return registeredAPI;
 	}
@@ -1270,7 +1393,7 @@ var CommandMaster = (function() {
 	 * Escape a string to use as a RegExp
 	 */
 	
-	var escapeRegExp = function(string) {
+	const escapeRegExp = function(string) {
 		return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
 	}
 	
@@ -1278,14 +1401,14 @@ var CommandMaster = (function() {
 	 * Function to replace special characters in a string
 	 */
 	 
-	var parseStr=function(str){
+	const parseStr=function(str=''){
 		return replacers.reduce((m, rep) => m.replace(rep[0], rep[1]), str);
 	}
 
 	/*
 	 * Function to encode special characters in a string
 	 */
-	 
+/*	 
 	var encodeStr=function(str){
 		return encoders.reduce((m, rep) => m.replace(rep[0], rep[1]), str);
 	}
@@ -1294,8 +1417,8 @@ var CommandMaster = (function() {
 	 * Clean an image to make it suitable for a token
 	 */
 	
-	var getCleanImgsrc = function (imgsrc) {
-		var parts = imgsrc.match(/(.*\/images\/.*)(thumb|med|original|max)([^\?]*)(\?[^?]+)?$/);
+	const getCleanImgsrc = function (imgsrc) {
+		const parts = imgsrc.match(/(.*\/images\/.*)(thumb|med|original|max)([^\?]*)(\?[^?]+)?$/);
 		if(parts) {
 			return parts[1]+'thumb'+parts[3]+(parts[4]?parts[4]:`?${Math.round(Math.random()*9999999)}`);
 		}
@@ -1307,110 +1430,157 @@ var CommandMaster = (function() {
 	 * the correct string for the API call.
 	 */
 	 
-	var parseCmd = function( api, action ) {
-		var cmdSpec = _.find(registeredCmds,obj => ((obj.api == api) && (obj.action == action)));
+	const parseCmd = function( api, action ) {
+		const cmdSpec = _.find(registeredCmds,obj => ((obj.api == api) && (obj.action == action)));
 		return (cmdSpec ? parseStr('!'+api+' '+cmdSpec.cmd+' '+cmdSpec.params) : 'Undefined');
 	}
 
 	/*
-	 * Parse a data string for attribute settings
-	 */
-	 
-	var parseData = function( attributes, reSpecs, def=true ) {
-		
-		var parsedData = {},
-			val;
-
-		_.each( reSpecs, spec => {
-			val = attributes.match(spec.re);
-			if (!!val && val.length>1 && val[1].length) {
-				parsedData[spec.field] = val[1];
-			} else if (!def) {
-				parsedData[spec.field] = undefined;
-			} else {
-				parsedData[spec.field] = spec.def;
-			}
-		});
-		return parsedData;
-	}
-	
-	/*
 	 * Find any abilities that match the definition passed in
 	 */
 	 
-	var findAbilities = function( api, action, selected ) {
+	const findAbilities = function( api, action, selected ) {
 		
-		var cmdStr = parseCmd( api, action ).replace('$$',''),
-			searchStr = new RegExp(escapeRegExp(cmdStr)+'\\s*\\)|'+escapeRegExp(cmdStr)+'\\s*$','img'),
-			charIDs = [],
-			abilityObjs;
+		const cmdStr = parseCmd( api, action ).replace('$$',''),
+			  searchStr = new RegExp(escapeRegExp(cmdStr)+'\\s*\\)|'+escapeRegExp(cmdStr)+'\\s*$','img');
+			  
+		let	charIDs = [];
 
 		_.each( selected, s => charIDs.push(getObj('graphic',s._id).get('represents')));
 		charIDs = charIDs.filter( c => !!c );
 
-		abilityObjs = filterObjs(function(obj) {
+		return filterObjs(function(obj) {
 			return ((obj.get('type') == 'ability')
 						&& charIDs.includes(obj.get('characterid'))
 						&& searchStr.test(obj.get('action')));
 		});
-		return abilityObjs;
 	}
+	
+	/*
+	 * Remove all blanked lines from a table
+	 */
+	 
+	const removeBlankLines = function( table ) {
+		return new Promise(resolve => {
+			try {
+				const prefix = table.fieldGroup;
+				let	row, count = 0;
+				if (!prefix) return table;
+				while (!_.isUndefined(row = table.tableFind( fields[prefix+'name'], '-', false))) {
+					table = table.delTableRow( row, false, 1000 );
+					if (++count > fields.MIRows) break;
+				};
+			} catch (e) {
+				sendCatchError('CommandMaster',msg_orig[senderId],e);
+			} finally {
+				setTimeout(() => {
+					resolve(table);
+				}, 100);
+			}
+		});
+	};
 	
 	/*
 	 * Create a list of weapons from the character's magic item bag
 	 */
+ 
+	const listWeaponTypes = function( weapObj, weaponList=[] ) {
+		const weaponSpecs = weapObj.specs();
+		if (!!weaponSpecs) {
+			let types, superTypes;
+			weaponSpecs.forEach( spec => {
+				if (!spec[2].toLowerCase().includes('melee') && !spec[2].toLowerCase().includes('ranged')) return;
+				types = spec[1].split('|');
+				superTypes = spec[4].split('|');
+				for (let j=0; j<Math.max(types.length,superTypes.length); j++) {
+					weaponList.push({weapon:types[Math.min(j,types.length-1)],weapType:superTypes[Math.min(j,superTypes.length-1)]});
+				}
+			});
+		};
+		return weaponList;
+	};
 	
-	var weaponLookup = function( charCS ) {
+	const weaponLookup = function( charCS ) {
 		
-		var item, itemDef,
-			weapProf, weapType,
-			MagicItems = getTableField( charCS, {}, fields.Items_table, fields.Items_name ),
+		const MagicItems = getTableGroupField( charCS, {}, fieldGroups.MI, 'name' );
+		let item, itemDef,
 			weaponList = [],
-			i = fields.Items_table[1],
-			bagSize = attrLookup( charCS, fields.ItemContainerSize ) || fields.MIRows,
-			re = /\[.*?,\s*?(\d+)H\s*?,.*?\]/ig;
-			
+			i = 0;
+									   
 		do {
-			item = MagicItems.tableLookup( fields.Items_name, i, false );
+			item = tableGroupLookup( MagicItems, 'name', i, false );
 			if (_.isUndefined(item)) {break;}
 			itemDef = abilityLookup( fields.WeaponDB, item, charCS );
 			if (itemDef.obj) {
-				let specs = itemDef.obj[1].body,
-					isWeapon = /{{\s*weapon\s*=.*?}}/im.test(specs),
-					weaponSpecs = specs.match(/}}\s*specs\s*=(.*?){{/im);
-				if (!isWeapon) continue;
-				weaponSpecs = weaponSpecs ? [...('['+weaponSpecs[0]+']').matchAll(/\[\s*?(\w[\s\|\w\-]*?)\s*?,\s*?(\w[\s\w]*?\w)\s*?,\s*?(\w[\s\w\|]*?\w)\s*?,\s*?(\w[\s\|\w\-]*?\w)\s*?\]/g)] : [];
-				for (let i=0; i<weaponSpecs.length; i++) {
-					let types = weaponSpecs[i][1].split('|'),
-						superTypes = weaponSpecs[i][4].split('|');
-					for (let j=0; j<Math.max(types.length,superTypes.length); j++) {
-						weaponList.push({weapon:types[Math.min(j,types.length-1)],weapType:superTypes[Math.min(j,superTypes.length-1)]});
-					}
-				}
+				weaponList = listWeaponTypes( itemDef, weaponList );
 			}
-		} while (++i < bagSize);
+		} while (++i < fields.MIRows);
 
 		return weaponList;
 	}
 	
 	/*
+	 * Calculate how many weapon proficiency slots an item consumes
+	 * to increase to the next level and in total
+	 */
+	
+	const calcSlots = function( charCS, weapon, profLvl, isStyle=false ) {
+		const weapData = resolveData( weapon, (!isStyle ? fields.MagicItemDB : fields.StylesDB), reItemData, charCS, {slots:reWeapSpecs.slots} ).parsed,
+			  profIndex = profLvl === 'MASTERY' ? 2 : (profLvl === 'SPECIALIST' ? 1 : 0),
+			  slotList = ((weapData ? weapData.slots : '1')+'|1|1|1').split('|').slice(0,profIndex+1),
+			  neededSlots = parseInt(slotList[profIndex]),
+			  weapSlots = !profIndex ? neededSlots : parseInt(slotList.reduce((a,c)=>(parseInt(a) || 0)+(parseInt(c) || 0)));
+		return [neededSlots,weapSlots];
+	};
+	
+	/*
+	 * Count the number of weapon proficiency slots already used and 
+	 * return how many are left
+	 */
+	
+	const countUsedSlots = function( charCS, ProfTable, totalSlots ) {
+		let usedSlots = 0,
+			proficiency, slots, isStyle, inc, profLvl;
+		for (let i=0; i < ProfTable.sortKeys.length; i++) {
+			proficiency = ProfTable.tableLookup( fields.WP_name, i );
+			if (proficiency && proficiency != '-') {
+				slots = parseInt(ProfTable.tableLookup( fields.WP_slots, i, false ));
+				if (_.isUndefined(slots) || isNaN(slots) || state.attackMaster.weapRules.slots) {
+					isStyle = ProfTable.tableLookup( fields.WP_type, i ).dbName() === 'fightingstyle';
+					inc, profLvl;
+					profLvl = ProfTable.tableLookup( fields.WP_mastery, i ) == '1' ? 'MASTERY' : (ProfTable.tableLookup( fields.WP_specialist, i ) == '1' ? 'SPECIALIST' : 'PROFICIENT');
+					[inc,slots] = calcSlots( charCS, proficiency, profLvl, isStyle );
+					ProfTable = ProfTable.tableSet( fields.WP_slots, i, slots );
+				}
+				usedSlots += parseInt(slots);
+			};
+		};
+		setAttr( charCS, fields.WeapProfSlotsRemain, totalSlots-usedSlots );
+		return usedSlots;
+	};
+
+	/*
 	 * Create a list of Proficiency buttons for the currently selected token.
 	 * Selecting a button will call a handler to remove the proficiency.
 	 */
-	 
-	var getProfButtons = function( selected ) {
+ 
+	const getProfButtons = function( selected, isDisplay ) {
 		
-		var	charCS = getCharacter(selected[0]._id, true);
+		const charCS = getCharacter(selected[0]._id, true);
 		
 		if (!charCS) return {profs:[], types:[]};
 		
-		var	ProfTable = getTable( charCS, fieldGroups.WPROF ),
-			profs = [], 
+		const ProfTable = getTable( charCS, fieldGroups.WPROF );
+		
+		let	profs = [], 
 			types = [],
-			row, wpProf, wpName = '';
+			styles = [],
+			row, wpProf, wpType, wpName = '';
 			
 		for (row=ProfTable.table[1]; !_.isUndefined(wpName = ProfTable.tableLookup( fields.WP_name, row, false )); row++) {
 			if (wpName && wpName != '-') {
+				wpType = ProfTable.tableLookup( fields.WP_type, row );
+				if (wpType && wpType.length) types.push( wpType.dispName() );
 				if (ProfTable.tableLookup( fields.WP_mastery, row ) == '1') {
 					wpProf = ' Mastery';
 				} else if (ProfTable.tableLookup( fields.WP_specialist, row ) == '1') {
@@ -1418,11 +1588,14 @@ var CommandMaster = (function() {
 				} else {
 					wpProf = '';
 				}
-				profs.push( [wpName,wpProf] );
-				wpName = ProfTable.tableLookup( fields.WP_type, row );
-				if (wpName && wpName.length) types.push( wpName );
+				if (wpType.dbName() !== 'fightingstyle') {
+					profs.push( [wpName.dispName(),wpProf] );
+				} else {
+					styles.push([wpName.dispName(),wpProf]);
+				};
 			}
 		}
+		const list = profs.map(p => p[0]+p[1]).join();
 		profs= _.chain(profs)
 				.compact()
 				.sort((a,b)=>{
@@ -1433,7 +1606,21 @@ var CommandMaster = (function() {
 					return 0;
 				})
 				.uniq(true)
-				.map( item => '['+item[0]+item[1]+'](!cmd --button CHOOSE_PROF|'+item[0]+')')
+				.map( item => (isDisplay ? ('<span style=' + design.grey_button + '>'+item[0]+item[1]+'</span>') : ('['+item[0]+item[1]+'](!cmd --button CHOOSE_PROF|'+item[0]+')')))
+				.join('')
+				.value();
+
+		styles=_.chain(styles)
+				.compact()
+				.sort((a,b)=>{
+					const itemA = a[0].toUpperCase();
+					const itemB = b[0].toUpperCase();
+					if (itemA < itemB) return -1;
+					if (itemA > itemB) return 1;
+					return 0;
+				})
+				.uniq(true)
+				.map( item => (isDisplay ? ('<span style=' + design.grey_button + '>'+item[0]+item[1]+'</span>') : ('['+item[0]+item[1]+'](!cmd --button CHOOSE_PROF|'+item[0]+')')))
 				.join('')
 				.value();
 
@@ -1444,85 +1631,23 @@ var CommandMaster = (function() {
 				.map( item => '<span style=' + design.grey_button + '>'+item+'</span>')
 				.join('')
 				.value();
-		return {profs:profs, types:types};
+				
+		return {profs:profs, list:list, types:types, styles:styles};
 	}
 
-	/*
-	 * Find and return the powers for a specified class
-	 * defined in the Class Databases.
-	 */
-	 
-	var ClassPowers = function( charCS ) {
-		
-		var powers = [],
-			content = '&{template:'+fields.defaultTemplate+'}{{name='+charCS.get('name')+'\'s Powers}}'
-					+ '{{desc='+charCS.get('name')+' has been granted the following powers (if any)}}';
-		
-		for (const c in classLevels) {
-			charClass = attrLookup( charCS, classLevels[c][0] ) || '';
-			classSpec = abilityLookup( fields.ClassDB, charClass, charCS, true );
-			if (!classSpec.obj) {
-				charClass = primeClasses[c];
-				classSpec = abilityLookup( fields.ClassDB, charClass, charCS );
-			}
-			if (classSpec.obj) {
-				dbCS = findObjs({ type:'character', name:classSpec.dB });
-				if (dbCS && dbCS.length) {
-					dbCS = dbCS[0];
-					charPowers = attrLookup( dbCS, [fields.ItemPowersList[0]+charClass,fields.ItemPowersList[1]] );
-					if (charPowers && charPowers.length) {
-						powers.push(charPowers.replace(/,/g,'|'));
-					}
-				}
-				content += '{{'+charClass+'='+(charPowers || '').replace(/,/g,', ')+'}}';
-			}
-		}
-		setAttr( charCS, [fields.Spellbook[0]+spellLevels.pw[1].book,fields.Spellbook[1]], powers.join('|') );
-		sendFeedback( content,flags.feedbackName,flags.feedbackImg );
-		return;
-	}
-	
-	/**
-	 * Find and return total level of a character
-	 **/
-	
-	var characterLevel = function( charCS ) {
-		var level = parseInt((attrLookup( charCS, fields.Total_level ) || 0),10);
-		if (!level) {
-			level = parseInt((attrLookup( charCS, fields.Fighter_level ) || 0),10)
-				  + parseInt((attrLookup( charCS, fields.Wizard_level ) || 0),10)
-				  + parseInt((attrLookup( charCS, fields.Priest_level ) || 0),10)
-				  + parseInt((attrLookup( charCS, fields.Rogue_level ) || 0),10)
-				  + parseInt((attrLookup( charCS, fields.Psion_level ) || 0),10)
-				  + (parseInt((attrLookup( charCS, fields.Monster_hitDice ) || 0),10)
-					+ ((parseInt((attrLookup( charCS, fields.Monster_hpExtra ) || 0),10) >= 3) ? 1 : 0));
-		}
-		return level;
-	}
-	
-	/*
-	 * Determine the class or classes of the character, and 
-	 * the level of each
-	 *
-	 */
-	 
-	var getCharLevels = function( charCS ) {
-		return _.filter( fields, (elem,l) => {return l.toLowerCase().includes('_level')})
-					.filter( elem => {return 0 < (attrLookup( charCS, elem ) || 0)});
-	}
-	
 	/**
 	 * Parse the currently stored registered API commands
 	 **/
 	 
-	var parseStoredCmds = function( commands ) {
+	const parseStoredCmds = function( commands ) {
 
+		let args, action, desc, api, cmd;
 		_.each( commands, (cmdStr,key) => {
-			var args = (cmdStr || '').split('|'),
-				action = args.shift(),
-				desc = args.shift(),
-				api = args.shift(),
-				cmd = args.shift();
+			args = (cmdStr || '').split('|'),
+			action = args.shift(),
+			desc = args.shift(),
+			api = args.shift(),
+			cmd = args.shift();
 
 			registeredCmds.push({
 				action:		action,
@@ -1547,17 +1672,21 @@ var CommandMaster = (function() {
 	 * ready to be checked against the RPGMaster databases.
 	 */
 
-	var spells2Convert = function( args, selected ) {
+	const spells2Convert = function( args, selected ) {
 		
-		var tokenID,
+		let tokenID,
 			charCS,
 			names,
 			Spells,
-			blank = true;
+			castObj,
+			spellbook,
+			blank = false;
 			
-		var pushNames = function(Spells, field, names) {
+		const pushNames = function(Spells, lvl, lvlField, nameField, names) {
+			let name;
 			for (let r=Spells.table[1]; r<Spells.sortKeys.length; r++) {
-				let name = (Spells.tableLookup( field, r ) || '').trim();
+				if ((Spells.tableLookup( lvlField, r ) || lvl) != lvl) continue;
+				name = (Spells.tableLookup( nameField, r ) || '').trim();
 				if (!names.includes(name) && name !== '-') {
 					names.push(name);
 				}
@@ -1573,70 +1702,56 @@ var CommandMaster = (function() {
 		_.each( selected, e => {
 			tokenID = e._id;
 			charCS = getCharacter( tokenID );
-			_.each( spellLevels, (levels,caster) => {
+			_.each( spellLevels, (levels,castType) => {
+				castObj = caster( charCS, castType );
 				_.each( levels, (col, l) => {
 					names = [];
-					if (!l || !['mu','pr','pw'].includes(caster)) return;
+					if (!l || !['mu','pr','pw'].includes(castType)) return;
+					
 					for (let i=0; i<3; i++) {
 						Spells = getTable( charCS, fieldGroups.SPELLS, (parseInt(col.base)+i) );
-						names = pushNames(Spells,fields.Spells_name,names);
+						names = pushNames(Spells,l,fields.Spells_spellLevel,fields.Spells_name,names);
 					};
-					if (caster === 'mu') {
-						Spells = getLvlTable( charCS, fieldGroups.ALTWIZ, l );
-						names = pushNames(Spells, fields.AltWizSpells_name, names);
-					} else if (caster === 'pr') {
-						Spells = getLvlTable( charCS, fieldGroups.ALTPRI, l );
-						names = pushNames(Spells, fields.AltPriSpells_name, names);
-					}
-					let spellbook = (attrLookup( charCS, [fields.Spellbook[0]+col.book,fields.Spellbook[1]] ) || '')
-										.split( /(?:\|\s*|\,\s*|$)/m )
-										.filter(s => !!s)
-										.map(s => s.substring(0,80).trim());
+					if (castObj.clv > 0) {
+						if (castType === 'mu') {
+							Spells = getLvlTable( charCS, fieldGroups.ALTWIZ, l );
+							names = pushNames(Spells, l, fields.AltSpells_level, fields.AltSpells_name, names);
+						} else if (castType === 'pr') {
+							Spells = getLvlTable( charCS, fieldGroups.ALTPRI, l );
+							names = pushNames(Spells, l, fields.AltSpells_level, fields.AltSpells_name, names);
+						} else if (castType === 'pw' && !_.isUndefined(fieldGroups.ALTPWR)) {
+							Spells = getLvlTable( charCS, fieldGroups.ALTPWR, l );
+							names = pushNames(Spells, l, fields.AltPowers_level, fields.AltPowers_name, names);
+						};
+					};
+//					let spellbook = (attrLookup( charCS, [fields.Spellbook[0]+col.book,fields.Spellbook[1]] ) || '')
+//										.split( /(?:\|\s*|\,\s*|$)/m )
+//										.filter(s => !!s)
+//										.map(s => s.substring(0,80).trim());
+					spellbook = '';
 					setAttr( charCS, [fields.Spellbook[0]+col.book,fields.Spellbook[1]], _.uniq(names.concat(spellbook).sort(),true).join('|') );
+//					log('spells2convert: setting spellbook '+fields.Spellbook[0]+col.book+' to be '+_.uniq(names.concat(spellbook).sort(),true).join('|'));
 				});
 			});
 		});
 	};
 	
-	/**
-	 * Calculate/roll an attribute value that has a range
-	 * Always tries to create a 3 dice bell curve for the value
-	 **/
-	 
-	var calcAttr = function( attr='3:18' ) {
-		let attrRange = attr.split(':'),
-			low = parseInt(attrRange[0]),
-			high = parseInt(attrRange[1]);
-		if (high && !isNaN(low) && !isNaN(high)) {
-			let range = high - (low - 1);
-			if (range === 2) {
-				return low - 1 + randomInteger(2);
-			} else if (range === 3) {
-				return low - 2 + randomInteger(2) + randomInteger(2);
-			} else if (range === 5) {
-				return low - 2 + randomInteger(3) + randomInteger(3);
-			} else if ((range-2)%3 === 0) {
-				return low - 3 + randomInteger(Math.ceil(range/3)+1) + randomInteger(Math.floor(range/3)+1) + randomInteger(Math.floor(range/3)+1);
-			} else if ((range-1)%3 === 0) {
-				return low - 3 + randomInteger(Math.ceil(range/3)) + randomInteger(Math.ceil(range/3)) + randomInteger(Math.ceil(range/3));
-			} else if ((range)%3 === 0) {
-				return low - 3 + randomInteger((range/3)+1) + randomInteger((range/3)+1) + randomInteger(range/3);
-			}
-		}
-		return attr;
-	}
-	
 	/*
 	 * Set up container variables
 	 */
-	
-	var setVars = function(charCS,data,field,prefix,total,change=false) {
-		var i;
+
+	const setVars = function(charCS,data,field,prefix,total,change=false) {
+		
+		let v, i;
 		for (i=1; !_.isUndefined(data[field+i]) && i <= 9; i++) {
 			if (change) {
-				let v = data[field+i].split('%%');
-				setAttr( charCS, [(prefix+i),'current'], parseStr(v[0] || '') );
+				v = data[field+i].split('%%');
 				setAttr( charCS, [(prefix+i),'max'], parseStr(v[1] || (field+i)) );
+				v.splice(1,1);
+				v = v.map(s => parseStr(s));
+				setAttr( charCS, [(prefix+i),'current'], v[0] );
+				setAttr( charCS, fields.NPCqualifier, v.join('%%') );
+				setAttr( charCS, fields.Monster_hitDice, (parseInt(v[1]) || ''));
 			};
 		};
 		setAttr( charCS, total, i-1 );
@@ -1646,14 +1761,26 @@ var CommandMaster = (function() {
 	 * Set container images
 	 */
 	
-	var setImgs = function(tokenObj,charCS,parsedData,change=false) {
+	const setImgs = function(tokenObj,charCS,parsedData,change=false) {
 		
-		var parseImgs = function(charCS,data,field,prefix,total,change) {
-			var i;
+		const convertFt = {
+					ft:		1,
+					m:		3,
+					km:		3280,
+					mi:		5280,
+					in:		(1/12),
+					cm:		(1/30),
+					un:		1,
+					hex:	1,
+					sq:		1,
+		};
+		
+		const parseImgs = function(charCS,data,field,prefix,total,change) {
+			let i, v, s;
 			for (i=1; (!_.isUndefined(data[prefix+i]) && data[prefix+i].trim().length) && i <= 9; i++) {
 				if (change) {
-					let v = data[prefix+i].split('%%'),
-						s = v[0].split('|');
+					v = data[prefix+i].split('%%'),
+					s = v[0].split('|');
 					setAttr( charCS, [(field+i+'-size'),'current'], (s[1] || 70) );
 					setAttr( charCS, [(field+i+'-size'),'max'], (s[2] || s[1] || 70) );
 					setAttr( charCS, [(field+i),'current'], getCleanImgsrc(s[0]) );
@@ -1666,18 +1793,23 @@ var CommandMaster = (function() {
 		parseImgs(charCS,parsedData,fields.Lock_imgPrefix[0],fields.Token_lockImgPrefix[0],fields.Lock_imgs,change);
 		parseImgs(charCS,parsedData,fields.Trap_imgPrefix[0],fields.Token_trapImgPrefix[0],fields.Trap_imgs,change);
 		
-		let curClosed = [attrLookup( charCS, fields.Token_closedImg ),attrLookup( charCS, fields.Token_closedImgW ),attrLookup( charCS, fields.Token_closedImgH )],
-			curOpen = [attrLookup( charCS, fields.Token_openImg ),attrLookup( charCS, fields.Token_openImgW ),attrLookup( charCS, fields.Token_openImgH )],
-			closedImg = (parsedData.cimg || (!curClosed[0] ? design.closed_img : curClosed.join('|'))).split('|'),
-			openImg = (parsedData.oimg || (!curOpen[0] ? design.open_img : curOpen.join('|'))).split('|');
+		const pageObj = getObj('page',tokenObj.get('_pageid')),
+			  scale = pageObj.get('scale_number'),
+			  ftSize = convertFt[pageObj.get('scale_units')] || 1,
+			  pixelRatio = scale * ftSize / 5,
+			  curClosed = [attrLookup( charCS, fields.Token_closedImg ),attrLookup( charCS, fields.Token_closedImgW ),attrLookup( charCS, fields.Token_closedImgH )],
+			  curOpen = [attrLookup( charCS, fields.Token_openImg ),attrLookup( charCS, fields.Token_openImgW ),attrLookup( charCS, fields.Token_openImgH )],
+			  openImg = (parsedData.oimg || (!curOpen[0] ? design.open_img : curOpen.join('|'))).split('|');
 
+		let	closedImg = (parsedData.cimg || (!curClosed[0] ? design.closed_img : curClosed.join('|'))).split('|');
+			
 		if (change) {
 			setAttr( charCS, fields.Token_closedImg, getCleanImgsrc(closedImg[0]) );
-			setAttr( charCS, fields.Token_closedImgW, (closedImg[1] || 70) );
-			setAttr( charCS, fields.Token_closedImgH, (closedImg[2] || closedImg[1] || 70) );
+			setAttr( charCS, fields.Token_closedImgW, ((closedImg[1] || 70)/(parsedData.cimg ? pixelRatio: 1)) );
+			setAttr( charCS, fields.Token_closedImgH, ((closedImg[2] || closedImg[1] || 70)/(parsedData.cimg ? pixelRatio: 1)) );
 			setAttr( charCS, fields.Token_openImg, getCleanImgsrc(openImg[0]) );
-			setAttr( charCS, fields.Token_openImgW, (openImg[1] || 70) );
-			setAttr( charCS, fields.Token_openImgH, (openImg[2] || openImg[1] || 70) );
+			setAttr( charCS, fields.Token_openImgW, ((openImg[1] || 70)/(parsedData.oimg ? pixelRatio: 1)) );
+			setAttr( charCS, fields.Token_openImgH, ((openImg[2] || openImg[1] || 70)/(parsedData.oimg ? pixelRatio: 1)) );
 		} else {
 			closedImg = !curClosed[0] ? design.closed_img.split('|') : curClosed;
 		}
@@ -1690,9 +1822,6 @@ var CommandMaster = (function() {
 						  fliph:true,
 						  rotation:180
 			});
-//			tokenObj.set('width',parseInt(closedImg[1] || 70));
-//			tokenObj.set('height',parseInt(closedImg[2] || closedImg[1] || 70));
-//			tokenObj.set('imgsrc',getCleanImgsrc(closedImg[0]));
 		}
 		return closedImg;
 	};
@@ -1703,60 +1832,76 @@ var CommandMaster = (function() {
 	 * container, and create a Bio tab description.
 	 */
 
-	var parseDesc = function( charCS, senderId ) {
+	const parseDesc = function( charCS, senderId ) {
 		
-		var race = attrLookup( charCS, fields.Race ) || 'Human',
-			raceObj = getAbility( fields.RaceDB, race, charCS ),
-			classObjs = classObjects( charCS, senderId ),
-			gender = attrLookup( charCS, fields.Gender ),
-			lock = attrLookup( charCS, fields.Container_lock ) || '',
-			lockObj = lock ? getAbility( fields.AbilitiesDB, lock, charCS ) : {},
-			trap = attrLookup( charCS, fields.Container_trap ) || '',
-			trapObj = trap ? getAbility( fields.AbilitiesDB, trap, charCS ) : {},
-			bio = '',
-			GMbio = '',
-			bioPart, GMpart;
+		const raceObj = getAbility( fields.RaceDB, (attrLookup( charCS, fields.Race ) || 'Human'), charCS ),
+			  classObjs = classObjects( charCS, senderId ),
+			  gender = attrLookup( charCS, fields.Gender ),
+			  lock = attrLookup( charCS, fields.Container_lock ) || '',
+			  lockObj = lock ? getAbility( fields.AbilitiesDB, lock, charCS ) : {},
+			  trap = attrLookup( charCS, fields.Container_trap ) || '',
+			  trapObj = trap ? getAbility( fields.AbilitiesDB, trap, charCS ) : {};
+			  
+		let	bio = '',
+			GMbio = '';
 			
 		var createBio = function( charCS, bioObj, partName, onlyGM=false ) {
 			if (!bioObj.obj) return ['',''];
-
+			
 			var descObj = _.object([...bioObj.obj[1].body.replace(/[\r\n]/g,'').matchAll(/\{\{([^{}]+?)=(.*?)\}\}/g)].map(v => v.slice(1))),
 				content = '',
 				GMcontent = '';
 			if (descObj) {
-				content += '<h3>'+partName+': '+(onlyGM ? bioObj.obj[1].name : ((descObj.title || '')+' '+(descObj.name || ''))) + '</h3>';
-				_.each(descObj,(t,k) => {
-					t = t.replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>');
-					t = t.replace(/\*\*(.*?)\*\*/img,'<b>$1</b>');
-					t = t.replace(/\*(.*?)\*/img,'<i>$1</i>');
-					descObj[k] = t;
-					if (!t || !t.length) return;
-					if (!onlyGM && k.toLowerCase().startsWith('section')) {
-						if (t.endsWith('</b>')) {
-							content += '<h4>' + t + '</h4>';
-						} else {
-							content += '<p>' + t + '</p>';
-						}
-					} else if (['gminfo','gmdesc'].includes(k.toLowerCase().replace(/\s/g,''))) {
-						GMcontent += '<p>'+t+'</p><br>';
-					} else if (!onlyGM) {
-						content += (['name','title','subtitle'].includes(k.toLowerCase().replace(/\s/g,'')) || k.toLowerCase().startsWith('desc')) ? '' : '<p><b>' + k + '</b>: ' + t + '</p>';
-					}
-				});
+				content += '<h3>'+partName+': '+(onlyGM ? bioObj.obj[1].name : ((descObj.prefix || '')+' '+(descObj.title || '')+' '+(descObj.name || ''))) + '</h3>';
 				if (!onlyGM) {
 					if (!_.isUndefined(descObj.desc)) content += '<p>'+descObj.desc+'</p>';
 					for (let i=1; i<=9; ++i) {
 						if (!_.isUndefined(descObj['desc'+i])) content += '<p>'+descObj['desc'+i]+'</p>';
+						if (!_.isUndefined(descObj['hide'+i])) content += '<p>'+descObj['hide'+i]+'</p>';
+//						if (!_.isUndefined(descObj['desc'+i])) content += '<p>'+(descObj['desc'+i].replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>')
+//																								  .replace(/\*\*(.*?)\*\*/img,'<b>$1</b>')
+//																								  .replace(/\*(.*?)\*/img,'<i>$1</i>'))+'</p>';
+//						if (!_.isUndefined(descObj['hide'+i])) content += '<p>'+(descObj['hide'+i].replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>')
+//																								  .replace(/\*\*(.*?)\*\*/img,'<b>$1</b>')
+//																								  .replace(/\*(.*?)\*/img,'<i>$1</i>'))+'</p>';
 					};
 				};
+				_.each(descObj,(t,k) => {
+//					t = t.replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>');
+//					t = t.replace(/\*\*(.*?)\*\*/img,'<b>$1</b>');
+//					t = t.replace(/\*(.*?)\*/img,'<i>$1</i>');
+					descObj[k] = t;
+					if (!t || !t.length) return;
+					if (!onlyGM && k.toLowerCase().startsWith('section')) {
+						if (!t.toLowerCase().includes('description')) {
+							if (t.endsWith('</b>')) {
+								content += '<h4>' + t + '</h4>';
+							} else {
+								content += '<p>' + t + '</p>';
+							}
+						}
+					} else if (['gminfo','gmdesc'].includes(k.toLowerCase().replace(/\s/g,''))) {
+						GMcontent += '<p>'+t+'</p><br>';
+					} else if (!onlyGM) {
+						content += (['prefix','name','title','subtitle'].includes(k.toLowerCase().replace(/\s/g,'')) || k.toLowerCase().startsWith('desc') || k.toLowerCase().startsWith('hide')) ? '' : '<p><b>' + k + '</b>: ' + t + '</p>';
+					}
+				});
+				content = content.replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>')
+								 .replace(/\*\*(.*?)\*\*/img,'<b>$1</b>')
+								 .replace(/\*(.*?)\*/img,'<i>$1</i>')
+								 .replace(/$/img,'<br>');
+				GMcontent = GMcontent.replace(/\*\*\*(.*?)\*\*\*/img,'<b><i>$1</i></b>')
+									 .replace(/\*\*(.*?)\*\*/img,'<b>$1</b>')
+									 .replace(/\*(.*?)\*/img,'<i>$1</i>')
+									 .replace(/$/img,'<br>');
 			};
 			return [content,GMcontent];
 		};
 			
 		charCS.get('bio', bio => {
 			bio = (bio.match(/[^]*~~~ Place your own text above this line ~~~/im) || ['~~~ Place your own text above this line ~~~'])[0];
-		
-			[bioPart,GMpart] = createBio( charCS, raceObj, "Race" );
+			
+			let [bioPart,GMpart] = createBio( charCS, raceObj, "Race" );
 			bio += bioPart;
 			GMbio += GMpart;
 			
@@ -1785,149 +1930,277 @@ var CommandMaster = (function() {
 			charCS.set( "gmnotes", bio+GMbio );
 		})
 	}
+	
+	/*
+	 * Blank the item bag (except coins) ready for restocking
+	 */
+
+	const blankItems = function( charCS ) {
+		const Items = getTableGroup( charCS, fieldGroups.MI );
+		let	i;
+		for (const table in Items) {
+			if (table.dbName() === 'coins') continue;
+			for (i=0; i<Items[table].sortKeys.length; i++) {
+				Items[table] = Items[table].addTableRow( i );
+			}
+		}
+		setTimeout( updateCoins, 10, charCS );
+		return;
+	}
+
+	/*
+	 * Set NPC thieving skill levels using relative percentages,
+	 * either specified or randomly.
+	 */
+	 
+	const handleNPCthiefSkillPoints = function( charCS, senderId ) {
 		
+		const classes = classObjects( charCS, senderId ),
+			  rogue = _.some( classes, c => c.base === 'rogue' );
+
+		let raceData = resolveData( attrLookup( charCS, fields.Race ), fields.RaceDB, reRaceData, charCS ).attrs,
+			keys = [],
+			capacity = 100;
+			
+//		log('handleNPCthiefSkillPoints: returned from resolveData() '+attrLookup( charCS, fields.Race )+' raceData = '+_.pairs(raceData));
+		
+		_.each(rogueSkills,skill => keys.push(skill.factors[6]));
+			
+		raceData = _.pick(raceData, (val,key) => keys.includes(key));
+			
+//		log('handleNPCthiefSkillPoints: then after pick, '+attrLookup( charCS, fields.Race )+' raceData = '+_.pairs(raceData));
+		
+		if (rogue) {
+			let totalPoints = rogueLevelPoints( charCS, classes );
+			raceData = _.mapObject( raceData, (val,key) => evalAttr(val,charCS) );
+			const divider = _.reduce(raceData, (tot,val) => parseInt(tot) + parseInt(val));
+			keys = [];
+			let maxPoints = totalPoints,
+				value, curVal;
+			_.each( rogueSkills, skill => {
+				if (totalPoints <= 0 || keys.includes(skill.factors[6])) return;
+				value = divider > 0 ? Math.floor(maxPoints*(raceData[skill.factors[6]] || 0)/divider) : 0;
+				setAttr( charCS, [skill.factors[6],'current'], value );
+				totalPoints -= value;
+				keys.push(skill.factors[6]);
+			});
+			while (totalPoints > 0 && capacity > 0) {
+				keys = [];
+				maxPoints = Math.ceil(totalPoints/4);
+				capacity = 0;
+				_.each( rogueSkills, skill => {
+					if (totalPoints <= 0 || keys.includes(skill.factors[6])) return;
+					curVal = parseInt(attrLookup(charCS,[skill.factors[6],'current']) || 0);
+					value = Math.min(totalPoints,(randomInteger(Math.ceil(maxPoints))),(100-curVal));
+					setAttr( charCS, [skill.factors[6],'current'], parseInt(value)+curVal );
+					totalPoints -= value;
+					capacity += 100-curVal;
+					keys.push(skill.factors[6]);
+				});
+			};
+		};
+	};
+	
 	/**
 	 * Set creature/monster attributes if specified in the 
 	 * race definition
 	 **/
 
-	var setCreatureAttrs = function( cmd, charCS, senderId, creature, token ) { 
-		var raceData, attrData,
-			raceDesc, i,
-			tokenObj = getObj('graphic',token._id),
-			isReset = cmd.toUpperCase() === BT.RESET_CONTAINER,
-			isCreature = !isReset && cmd.toUpperCase() !== BT.CONTAINER;
+	const setCreatureAttrs = function( cmd, charCS, senderId, creature, token, qualifier=[] ) {	// isTurnable
+	
+		const isReset = cmd.toUpperCase() === BT.RESET_CONTAINER,
+			  isCreature = !isReset && cmd.toUpperCase() !== BT.CONTAINER,
+			  tokenObj = getObj('graphic',token._id);
 			
-		var rollDice = function( count, dice, reroll ) {
-			count = parseInt(count || 1);
-			dice = parseInt(dice || 8);
-			reroll = parseInt(reroll || 0);
-			let total = 0,
-				roll;
-			for (let d=0; d<count; d++) {
-				do {
-					roll = randomInteger(dice);
-				} while (roll <= (reroll || 0));
-				total += roll;
-			}
-			return total;
-		}
-		async function addPowersAndItems( charCS, token, isCreature, senderId ) {
-			if (handleAddAllPowers( [BT.RACE], 'PW', [token], senderId )) {
-				sendAPI('!magic --mem-all-powers '+token._id);
+		let raceData, attrData;
+		
+		async function addPowersAndItems( charCS, token, isCreature, senderId, qualifier ) {
+			if (await handleAddAllPowers( [BT.RACE], 'PW', [token], senderId )) {
 				handleSetAbility( ['',BT.AB_SILENT,'Use Power',std.use_power.api,std.use_power.action,'2.Use Power','replace'], [token] );
 				handleSetAbility( ['',BT.AB_SILENT,'Powers menu',std.powers_menu.api,std.powers_menu.action,'3.Powers Menu','replace'], [token] );
 			}
-			if (!isCreature) handleAddAllPowers( [BT.RACE], 'AB', [token], senderId );
-			let content = ((await handleAddAllItems( token._id, charCS, senderId, 'wp' )
-						  + await handleAddAllItems( token._id, charCS, senderId, 'ac' )
-						  + await handleAddAllItems( token._id, charCS, senderId, 'mi' )) || '').trim();
-			if (content && content.length) sendFeedback( '&{template:'+fields.defaultTemplate+'}{{title=Items added to '+charCS.get('name')+'}}' + content );
-		}
+			sendAPI('!magic --mem-all-powers '+token._id);
+			if (!isCreature) {
+				await handleAddAllPowers( [BT.RACE], 'AB', [token], senderId );
+			} else {
+				await handleAddAllPowers( [BT.RACE], 'MU', [token], senderId );
+				await handleAddAllPowers( [BT.RACE], 'PR', [token], senderId );
+				sendAPI('!magic --mem-all-spells ALL_MUSPELLS|'+token._id+' --mem-all-spells ALL_PRSPELLS|'+token._id);
+			}
+			blankItems( charCS );
+			let content = ((await handleAddAllItems( token, charCS, senderId, 'wp', qualifier )
+						  + await handleAddAllItems( token, charCS, senderId, 'ac', qualifier )
+						  + await handleAddAllItems( token, charCS, senderId, 'mi', qualifier )) || '').trim();
+			if (content && content.length) sendFeedback( '&{template:'+fields.menuTemplate+'}{{title=Items added to '+charCS.get('name')+'}}' + content );
+			const Items = getTableGroup( charCS, fieldGroups.MI );
+			for (const table in Items) {
+				if (table.dbName() === 'coins') continue;
+				Items[table] = await removeBlankLines( Items[table] );
+			}
+		};
 		
 		if (creature && creature.trim().length) {
-
-			[raceData,attrData] = resolveData( creature, fields.RaceDB, /}}\s*?racedata\s*?=\s*\[(.*?)\],?{{/im );
+			const dataObj = resolveData( creature, fields.RaceDB, /}}\s*?racedata\s*?=\s*\[.*?\],?{{/im, null, reClassSpecs, {quals:qualifier} );
+			raceData = dataObj.parsed; attrData = dataObj.attrs; // rawData = dataObj.raw;
 			if (!raceData || !attrData) return;
 			setAttr( charCS, fields.Race, creature );
-		}
-		
-		if (isCreature) {
-		
+		} else {
+			setAttr( charCS, fields.Race, '' );
+		};
+		if (creature && creature.trim().length && isCreature) {
+			
 			if (!creature || !creature.trim().length) return;
-		
-			let hd = attrData.hd.match(/(\d+)(?:d\d+)?([-+]\d+(?:d\d+)?(?:[-+]\d+)?)?(?:r(\d+))?/i) || ['','1','0',''];
-			let hpExtra = (hd[2] || '0').match(/([-+]\d+)(?:d(\d+))?([-+]\d+)?/);
-			setAttr( charCS, fields.Monster_int, calcAttr(attrData.intel) );
-			setAttr( charCS, fields.MonsterAC, calcAttr(parseStr(attrData.cac || '10')) );
+			
+			classLevels.forEach( c => {
+				setAttr( charCS, c[0], '' );
+				setAttr( charCS, c[1], '' );
+			});
+
+			let   hd = attrData.hd.match(/(\(.+?\)|\d+)(?:d\d+)?([-+]\d+(?:d\d+)?(?:[-+]\d+)?)?(?:r(\d+))?/i) || ['','1','0',''],
+				  str = evalAttr(attrData.str,charCS);
+			const hpExtra = (hd[2] || attrData.hdx || '0').match(/([-+]\d+)(?:d(\d+))?([-+]\d+)?/),
+				  hdReroll = (parseInt(hd[3] || attrData.hdr) || ''),
+				  age = (attrData.age.split(':') || ['','']),
+				  monInt = evalAttr(attrData.intel,charCS),
+				  attrRoll = state.attackMaster.attrRoll,
+				  attrRestrict = state.attackMaster.attrRestrict,
+				  originalMR = evalAttr(attrData.mr,charCS);
+			if (str == 18 && attrData.exstr) str = String(str) + '(' + evalAttr(attrData.exstr,charCS) + ')';
+			setAttr( charCS, fields.Monster_int, monInt );
+			setAttr( charCS, fields.Age, age[0] );
+			setAttr( charCS, fields.AgeVal, (_.isUndefined(age[1]) ? age[0] : evalAttr(age[1]) ));
+			let calcCac = evalAttr(parseStr(attrData.cac) || 10);
+			const cacVal = String(calcCac).match(/([^\[\]]+)\s*?([^\[]?\[[^\[].*\])?/i);
+//			log('setCreatureAttrs: attrData.cac = '+attrData.cac+', calCac = '+calcCac+', cacVal = '+cacVal);
+//			log('setCreatureAttrs: attrData.cac = '+attrData.cac+', calcCac = '+calcCac+', isNaN = '+isNaN(parseInt(cacVal[1])));
+			if (isNaN(parseInt(cacVal[1]))) calcCac = 10;
+			setAttr( charCS, fields.MonsterAC,calcCac,charCS);
+			setAttr( charCS, fields.Armour_normal, evalAttr(parseStr(attrData.cac || '10'),charCS) );
 			setAttr( charCS, fields.Monster_mov, attrData.mov+(attrData.fly ? ', FL'+attrData.fly : '')+(attrData.swim ? ', SW'+attrData.swim : '') );
-			setAttr( charCS, fields.MonsterThac0, attrData.thac0 );
-			setAttr( charCS, fields.Thac0_base, attrData.thac0 );
+			setAttr( charCS, fields.MonsterThac0, evalAttr(attrData.thac0,charCS) );
+			setAttr( charCS, fields.Thac0_base, evalAttr(attrData.thac0,charCS) );
 			setAttr( charCS, fields.Monster_size, attrData.size );
-			setAttr( charCS, fields.Strength_hit, attrData.tohit );
-			setAttr( charCS, fields.Strength_dmg, attrData.dmg );
-			setAttr( charCS, fields.Dex_acBonus, attrData.dexdef );
-			setAttr( charCS, fields.MonsterCritHit, attrData.crith );
-			setAttr( charCS, fields.MonsterCritMiss, attrData.critm );
+			setAttr( charCS, fields.Strength_hit, evalAttr(attrData.tohit,charCS) );
+			setAttr( charCS, fields.Strength_dmg, evalAttr(attrData.dmg,charCS) );
+			setAttr( charCS, fields.Dex_acBonus, evalAttr(attrData.dexdef,charCS) );
+			setAttr( charCS, fields.MonsterCritHit, evalAttr(attrData.crith,charCS) );
+			setAttr( charCS, fields.MonsterCritMiss, evalAttr(attrData.critm,charCS) );
 			setAttr( charCS, fields.Monster_dmg1, parseStr(attrData.attk1.replace(/:/g,',')) );
 			setAttr( charCS, fields.Monster_dmg2, parseStr(attrData.attk2.replace(/:/g,',')) );
 			setAttr( charCS, fields.Monster_dmg3, parseStr(attrData.attk3.replace(/:/g,',')) );
 			setAttr( charCS, fields.Monster_attks, (((attrData.attk1 && attrData.attk1.length) ? 1 : 0) + ((attrData.attk2 && attrData.attk2.length) ? 1 : 0) + ((attrData.attk3 && attrData.attk3.length) ? 1 : 0)) );
+			setAttr( charCS, fields.MagicResist, originalMR );
+			setAttr( charCS, fields.MagicOriginalResist, originalMR );
 			setAttr( charCS, fields.Attk_specials, parseStr(attrData.attkmsg) );
 			setAttr( charCS, fields.Dmg_specials, parseStr(attrData.dmgmsg) );
-			setAttr( charCS, fields.Monster_speed, attrData.speed );
-			setAttr( charCS, fields.Regenerate, attrData.regen );
+			setAttr( charCS, fields.Monster_speed, evalAttr(attrData.speed,charCS) );
+			setAttr( charCS, fields.SpellSpeedOR, evalAttr(attrData.spellspeed,charCS) );
+			setAttr( charCS, fields.Regenerate, evalAttr(attrData.regen,charCS) );
 			setAttr( charCS, fields.Monster_spAttk, parseStr(raceData.spattk) || 'Nil' );
 			setAttr( charCS, fields.Monster_spDef, parseStr(raceData.spdef) || 'Nil' );
+			setAttr( charCS, fields.Strength, str || (!attrRoll ? '' : evalAttr((attrRestrict ? '8:15' : '3d6'),charCS)));
+			setAttr( charCS, fields.Constitution, evalAttr((attrData.con || (!attrRoll ? '' : (attrRestrict ? '7:14' : '3d6'))),charCS));
+			setAttr( charCS, fields.Dexterity, evalAttr((attrData.dex || (!attrRoll ? '' : (attrRestrict ? '7:14' : '3d6'))),charCS));
+			setAttr( charCS, fields.Intelligence, (attrData.int ? evalAttr(attrData.int) : (monInt || evalAttr((!attrRoll ? '' : (attrRestrict ? '7:15' : '3d6')),charCS))));
+			setAttr( charCS, fields.Wisdom, evalAttr((attrData.wis || (!attrRoll ? '' : (attrRestrict ? '7:15' : '3d6'))),charCS));
+			setAttr( charCS, fields.Charisma, evalAttr((attrData.chr || (!attrRoll ? '' : (attrRestrict ? '7:15' : '3d6'))),charCS));
+			setAttr( charCS, fields.ItemContainerHide, 1 );
+			setAttr( charCS, fields.ItemContainerType, (monInt > 1 || attrLookup( charCS, fields.Intelligence ) > 1) ? 7 : 1 );
+			setAttr( charCS, fields.NPC_Dex_missile, evalAttr(attrData.maa,charCS) );
+			setAttr( charCS, fields.Monster_treasure, attrData.treasure || '' );
+			if (raceData.undead && raceData.undead.length) setAttr( charCS, fields.Monster_isTurnable, (creature+':'+raceData.undead) || '' );
+			
 			if (!attrData.hp && hd && hd.length) {
 				hd[2] = ((hpExtra && hpExtra.length >= 2 && parseInt(hpExtra[2])) ? (rollDice( hpExtra[1], hpExtra[2], 0 ) + parseInt(hpExtra[3] || 0)) : parseInt(hd[2] || 0));
-				attrData.hp = rollDice( hd[1], 8, hd[3] ) + hd[2];
+				attrData.hp = rollDice( evalAttr(hd[1],charCS), 8, hdReroll ) + hd[2]; 
 			}
-			setAttr( charCS, fields.Monster_hitDice, (hd[1]||'1') );
+			setAttr( charCS, fields.Monster_hitDice, (evalAttr((hd[1]||'1'),charCS)) );
 			setAttr( charCS, fields.Monster_hpExtra, (hd[2]||'0') );
-			setAttr( charCS, fields.Monster_hdReroll, (hd[3]||'') );
+			setAttr( charCS, fields.Monster_hdReroll, hdReroll );
 			if (attrData.hp) {
+				attrData.hp = evalAttr(attrData.hp,charCS);
 				setAttr( charCS, fields.HP, attrData.hp );
 				setAttr( charCS, fields.MaxHP, attrData.hp );
 			}
-			setAttr( charCS, fields.Fighter_level, '' );
-			setAttr( charCS, fields.Wizard_level, '' );
-			setAttr( charCS, fields.Priest_level, '' );
-			setAttr( charCS, fields.Rogue_level, '' );
-			setAttr( charCS, fields.Psion_level, '' );
+			
+			if (qualifier && qualifier.length && (raceData.buy || raceData.sell)) {
+				let NPCdata = [];
+				_.each( ['buy','sell','nobuy','nosell','tobuy','tosell'], e => {
+					if (!!raceData[e]) NPCdata.push(e+':'+raceData[e]);
+				});
+				setAttr( charCS, fields.AttrNotes, 'NPCdata=['+NPCdata.join(',')+']' );
+				setAttr( charCS, fields.ItemContainerHide, 0 );
+				setAttr( charCS, fields.ItemContainerType, 7 );
+			};
+			spendMoney( charCS, 0-(parseFloat(evalAttr(attrData.money,charCS)) || 0) );  // negative spend adds coins to creature
+			
+//			setAttr( charCS, fields.Race, raceData.name );
+			setAttr( charCS, fields.Gender, 'Creature' );
 			if (attrData.lv) {
-				let classData = (attrData.cl || 'F:Warrior').split(':');
-				let classField, levelField;
-				switch (classData[0].toUpperCase()) {
-				case 'MU':
-					classField = fields.Wizard_class;
-					levelField = fields.Wizard_level;
+				const classData = (attrData.cl || 'F:Warrior').split('/').map( c => c.split(':') ),
+					  levels = attrData.lv.split('/');
+				let   isCaster = false,
+					  classField, levelField;
+				_.each( classData, (c,k) => {
+					switch (c[0].toUpperCase()) {
+					case 'MU':
+						classField = fields.Wizard_class;
+						levelField = fields.Wizard_level;
+						break;
+					case 'PR':
+						classField = fields.Priest_class;
+						levelField = fields.Priest_level;
+						break;
+					case 'RO':
+						classField = fields.Rogue_class;
+						levelField = fields.Rogue_level;
+						break;
+					case 'PS':
+						classField = fields.Psion_class;
+						levelField = fields.Psion_level;
+						break;
+					default:
+						classField = fields.Fighter_class;
+						levelField = fields.Fighter_level;
+						break;
+					}
+					setAttr( charCS, classField, c[1] || '');
+					setAttr( charCS, levelField, evalAttr(levels[k],charCS));
+					isCaster = isCaster || (caster( charCS, 'MU' ).lv > 0) || (caster( charCS, 'PR' ).lv > 0);
+				});
+				handleAddAllPRspells( ['',BT.ALL_PRSPELLS,0], [token], senderId );
+				handleNPCthiefSkillPoints( charCS, senderId );
+				if (isCaster) {
 					handleSetAbility( ['',BT.AB_SILENT,'Cast Spell',std.cast_spell.api,std.cast_spell.action,'2.Cast Spell','replace'], [token] );
 					handleSetAbility( ['',BT.AB_SILENT,'Spells menu',std.spells_menu.api,std.spells_menu.action,'3.Spells Menu','replace'], [token] );
-					break;
-				case 'PR':
-					classField = fields.Priest_class;
-					levelField = fields.Priest_level;
-					handleSetAbility( ['',BT.AB_SILENT,'Cast Spell',std.cast_spell.api,std.cast_spell.action,'2.Cast Spell','replace'], [token] );
-					handleSetAbility( ['',BT.AB_SILENT,'Spells menu',std.spells_menu.api,std.spells_menu.action,'3.Spells Menu','replace'], [token] ); 
-					break;
-				case 'RO':
-					classField = fields.Rogue_class;
-					levelField = fields.Rogue_level;
-					break;
-				case 'PS':
-					classField = fields.Psion_class;
-					levelField = fields.Psion_level;
-					break;
-				default:
-					classField = fields.Fighter_class;
-					levelField = fields.Fighter_level;
-					break;
-				}
-				setAttr( charCS, classField, classData[1] || '');
-				setAttr( charCS, levelField, attrData.lv);
-				handleAddAllPRspells( ['',BT.ALL_PRSPELLS,0], [token], senderId );
-			}
-			
-			setAttr( charCS, fields.Race, raceData.name );
-			setAttr( charCS, fields.Gender, 'Creature' );
+				};
+			};
+			if (!attrData.thac0) {
+				const thac0 = handleGetBaseThac0( charCS );
+				setAttr( charCS, fields.Thac0_base, thac0 );
+				setAttr( charCS, fields.MonsterThac0, thac0 );
+			};
+			handleSetNPCAttributes( charCS );
 			tokenObj.set('isdrawing',false);
 			handleSetAbility( ['',BT.AB_SILENT,'Init menu',std.init_menu.api,std.init_menu.action,'1.Initiative','replace'], [token] );
 			handleSetAbility( ['',BT.AB_SILENT,'Attack',std.attk_hit.api,std.attk_hit.action,'2.Attack','replace'], [token] );
 			handleSetAbility( ['',BT.AB_SILENT,'Attk menu',std.attk_menu.api,std.attk_menu.action,'3.Attk Menu','replace'], [token] );
+			handleSetAbility( ['',BT.AB_SILENT,'Items menu',std.mi_menu.api,std.mi_menu.action,'3.Items Menu','replace'], [token] );
 			handleSetAbility( ['',BT.AB_SILENT,'Other Actions',std.other_actions.api,std.other_actions.action,'4.Other actions','replace'], [token] );
 			handleSetAbility( ['',BT.AB_SILENT,'Specials',std.specials.api,std.specials.action,'5.Specials','replace'], [token] );
-			
+			handleSetAbility( ['',BT.AB_SILENT,'Rest',std.rest.api,std.rest.action,'6.Rest','replace'], [token] );
+			creatureWeapDefs( charCS );
 			charCS.set('controlledby','');
 
+//		rest:			{api:'magic',action:'Rest'},
+//		specials:		{api:'attk',action:'Specials'},
+			
+			
 		} else {
-
-			_.each( findObjs({_characterid:charCS.id, _type:'ability'}), ab => {
-				ab.set('istokenaction',((ab.get('action').match(reAction) || [0,0])[1] == 1));
-			});
+			_.each( findObjs({_characterid:charCS.id, _type:'ability'}), ab => ab.set('istokenaction',((ab.get('action').match(reAction) || [0,0])[1] == 1)));
 			if (creature && creature.trim().length) {
 				setAttr( charCS, fields.Container, creature);
-				setAttr( charCS, fields.ItemContainerSize, raceData.slots );
+				setAttr( charCS, fields.ItemContainerSize, parseInt(evalAttr(raceData.slots,charCS)) || fields.MIRowsStandard );
 				setAttr( charCS, fields.ItemContainerType, (raceData.trap ? 4 : 1));
 				if (!isReset) {
 					setAttr( charCS, fields.Old_trap, attrLookup( charCS, fields.Container_trap ));
@@ -1937,13 +2210,12 @@ var CommandMaster = (function() {
 				}
 				setAttr( charCS, fields.Lock_imgs, 0 );
 				setAttr( charCS, fields.Trap_imgs, 0 );
-//				log('setCreatureAttrs: AC = '+attrData.cac+', hp = '+attrData.hp);
 				setAttr( charCS, fields.MonsterAC, calcAttr(parseStr(attrData.cac || '10')) );
 				if (attrData.hp) {
 					setAttr( charCS, fields.HP, attrData.hp );
 					setAttr( charCS, fields.MaxHP, attrData.hp );
 				}
-				setImgs(tokenObj,charCS,raceData,true);
+				setImgs(tokenObj,charCS,raceData,!isReset);
 			}
 			setAttr( charCS, fields.Gender, 'Container' );
 			setAttr( charCS, fields.Trap_tokenID, token._id );
@@ -1956,9 +2228,11 @@ var CommandMaster = (function() {
 			tokenObj.set('isdrawing',true);
 		}
 		if (creature && creature.trim().length || isReset) {
-			addPowersAndItems( charCS, token, isCreature, senderId );
+			addPowersAndItems( charCS, token, isCreature, senderId, qualifier );
+			handleCheckThiefMods( [tokenObj.id], senderId, true );
 			if (!isCreature) makeChangeImagesMenu( [tokenObj.id], senderId );
 		}
+		setAttr( charCS, fields.msVersion, version );
 		return;
 	}
 					  
@@ -1967,23 +2241,29 @@ var CommandMaster = (function() {
 	/*
 	 * Display a menu to add spells and powers to the spellbooks of a character
 	 */
-	 
+
 	async function makeSpellsMenu( args, selected, senderId, msg ) {
 		
 		try {
-			var cmd = args[0].toUpperCase(),
-				level = parseInt(args[1]) || 1,
-				spellName = args[2],
-				tokenID = selected ? selected[0]._id : undefined,
-				charCS = tokenID ? getCharacter(tokenID) : undefined,
-				isMU = cmd.includes('MU'),
-				isPR = cmd.includes('PR'),
-				isPower = cmd.includes('POWER'),
-				spell = (spellName || '').hyphened(),
+			const reActionButton = /((?<!}}\w+?=)\[(?!view))([^\}]+?)\]\((.+?\))(\s|,|\.|}}|\\|&|%|:)/img;
+			const grey_action = '&lt;span style="display: inline-block; background-color: lightgrey; border: 1px solid black; padding: 4px; color: dimgrey; font-weight: extra-light;"&gt;$2&lt;/span&gt;$4';
+
+			let cmd = args[0].toUpperCase(),
 				curSpells = '',
 				pwrPrefix = '',
 				word = 'spell',
-				nextLevel, rootDB, listAttr, listType, spellObj, cmdStr, desc, content;
+				rootDB, listAttr, listType, spellObj, desc, content;
+
+			const level = parseInt(args[1]) || 1,
+				  spellName = args[2],
+				  tokenID = selected ? selected[0]._id : undefined,
+				  charCS = tokenID ? getCharacter(tokenID) : undefined,
+				  isMU = cmd.includes('MU'),
+				  isPR = cmd.includes('PR'),
+				  isPower = cmd.includes('POWER'),
+				  spell = (spellName || '').hyphened();
+				
+			const setVal = ( str, field, param='current' ) => attrLookup( charCS, [field,param] );
 				
 			if (isPower) {
 				desc = 'Powers';
@@ -2014,7 +2294,7 @@ var CommandMaster = (function() {
 				}
 			}
 			args[0] = cmd;
-			cmdStr = args.join('|');
+			const cmdStr = args.join('|');
 
 			if (charCS) {
 				setAttr( charCS, fields.Casting_name, charCS.get('name'));
@@ -2024,13 +2304,14 @@ var CommandMaster = (function() {
 			
 			let spellList = getMagicList( rootDB, spTypeLists, listType, senderId );
 				
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Grant Spells}}{{ ='+(msg||'')+'}}{{'+desc+'='+curSpells+'}}'
+			content = '&{template:'+fields.menuTemplate+'}{{name=Grant Spells}}{{ ='+(msg||'')+'}}{{'+desc+'='+curSpells+'}}'
 					+ '{{desc=1. [Choose](!cmd --button CHOOSE_'+cmd+'|'+level+'|&#63;{Choose which spell|'+spellList+'}) a '+word+'\n';
 					
 			if (spell) {
 				spellObj = getAbility( rootDB, spell, charCS );
-				content += '...Optionally [Review '+spellName+'](!cmd --button REV_'+cmdStr
-						+  '&#13;&#47;w gm &#37;{' + spellObj.dB + '|'+spell+'})';
+//				log('makeSpellsMenu: spellObj.obj[1] = '+(!!spellObj && spellObj.obj && spellObj.obj[1]));
+				if (!state.MagicMaster.viewActions && spellObj.obj) spellObj = greyOutButtons( tokenID, charCS, spellObj, '', ('[Return to menu](!cmd --add-spells '+cmdStr+')') );
+				content += '...Optionally [Review '+spellName+'](!&#13;'+sendToWho(charCS,senderId,false,true)+(spellObj.api ? '&#13;' : '')+'&#37;{'+spellObj.dB+'|'+spell.hyphened()+'})';
 			} else {
 				content += '...Optionally <span style='+design.grey_button+'>Review the chosen '+word+'</span>';
 			}
@@ -2043,9 +2324,9 @@ var CommandMaster = (function() {
 				content += ' or [Add all Class/Race powers](!cmd --button '+BT.ALL_POWERS+')';
 			}
 			
-			content += '}}{{desc1=2. '+(spell ? '[' : '<span style=' + design.grey_button + '>')+'Add '+(spell ? spellName+'](!cmd --button ADD_'+cmdStr+')' : 'the '+word+'</span>' )
-					+  ' to '+(isPower ? 'Powers' : ('level '+level+(isMU ? ' MU' : ' PR')+' spellbook'))
-			+  (isPower ? '}}' : '<br>or '+(spell ? '[' : '<span style=' + design.grey_button + '>')+'Add '+(spell ? spellName+'](!cmd --button ADD_POWERS|1|'+pwrPrefix+spell+')' : 'the spell</span>' ) + ' as a Power }}')
+			content += '}}{{desc1=2. Add '+(spell ? ('['+spellName) : ('<span style=' + design.grey_button + '>the '+word))
+					+  ' to '+(isPower ? 'Powers' : ('level '+level+(isMU ? ' MU' : ' PR')+' spellbook'))+(spell ? ('](!cmd --button ADD_'+cmdStr+')') : '</span>')
+					+  (isPower ? '}}' : '<br>or Add '+(spell ? ('['+spellName) : '<span style=' + design.grey_button + '>the spell')+' as a Power'+(spell ? ('](!cmd --button ADD_POWERS|1|'+pwrPrefix+spell+')') : ('</span>')) + '}}')
 					+  '{{desc2=3. Choose and Add more spells or ';
 			
 			if (isPower) {
@@ -2066,11 +2347,11 @@ var CommandMaster = (function() {
 	/*
 	 * Create a menu to allow the DM to set Character weapon proficiencies
 	 */
-	 
+
 	async function makeProficienciesMenu( args, selected, senderId, msg ) {
 		
 		try {
-			var tokenID, charCS;
+			let tokenID, charCS;
 			
 			if (selected && selected.length) {
 				tokenID = selected[0]._id,
@@ -2079,45 +2360,73 @@ var CommandMaster = (function() {
 			
 			if (!charCS) return;
 			
-			var	weapon = args[1] || '',
-				meleeWeapon = args[2] || false,
-				weapType = args[3] || '',
-				style = (weapType || '').toLowerCase().includes('style'),
-				masterRange = apiCommands['attk'].exists ? state.attackMaster.weapRules.masterRange : true,
-				buttons, weapObj,
-				weapons = getMagicList( fields.WeaponDB, miTypeLists, 'weapon', senderId ),
-				styles = getMagicList( fields.StylesDB, miTypeLists, 'style', senderId ),
-				content = '&{template:' + fields.defaultTemplate + '}{{name=Grant Weapon Proficiencies}}{{ ='+(msg||'')+'}}'
+			const isDisplay = !playerIsGM(senderId) || (args[0] || '').toUpperCase() === 'DISPLAY', 
+				  weapon = args[1] || '',
+				  meleeWeapon = args[2] || false,
+				  weapType = args[3] || '',
+				  style = (weapType || '').toLowerCase().includes('style'),
+				  masterRange = apiCommands['attk'].exists ? state.attackMaster.weapRules.masterRange : true,
+				  weapons = getMagicList( fields.WeaponDB, miTypeLists, 'weapon', senderId, null, null, null, true ),
+				  styles = getMagicList( fields.StylesDB, miTypeLists, 'style', senderId );
+
+			let	content = '&{template:' + fields.menuTemplate + '}',
+				totalSlots;
+				
+			const attrValue = (m, p1) => parseInt(attrLookup(charCS,[p1,'current'])) || 0;
+			
+			if (state.attackMaster.weapRules.slots) {
+				totalSlots = classObjects( charCS, senderId, {slots:reClassSpecs.slots} ).reduce((a,c) => (parseInt(a) + parseInt(evalAttr((c.classData.slots.replace(/\^\^level\^\^/ig,c.level).replace(/\^\^(\w+?)\^\^/g,attrValue)),charCS))),0);
+				setAttr( charCS, fields.WeapProfSlots, totalSlots );
+				setAttr( charCS, fields.WeapProfSlotTotal, totalSlots );
+			} else {
+				totalSlots = attrLookup( charCS, fields.WeapProfSlotTotal );
+			};
+			countUsedSlots( charCS, getTable( charCS, fieldGroups.WPROF ), totalSlots );
+			
+			if (isDisplay) {
+				content += '{{name=Weapon Proficiencies';
+			} else {
+				content += '{{name=Grant Weapon Proficiencies}}{{ ='+(msg||'')+'}}'
 						+ '{{  =['+((weapon && !style) ? weapon : 'Choose Weapon')+'](!cmd --button CHOOSE_PROF|&#63;{Choose which Weapon?|'+weapons+'})'
-						+ 'or ['+((weapon && style) ? weapon+' Style' : 'Choose Style')+'](!cmd --button CHOOSE_PROF|&#63;{Choose which Style?|'+styles+'})'
+						+ 'or ['+((weapon && style) ? weapon : 'Choose Style')+'](!cmd --button CHOOSE_PROF|&#63;{Choose which Style?|'+styles+'})'
 						+ 'or make [All Owned Weapons](!cmd --set-all-prof PROFICIENT) proficient\n'
 						+ 'and optionally ';
 						
-			if (weapon) {
-				let weapObj = getAbility( (style ? fields.StylesDB : fields.WeaponDB), weapon, charCS );
-				content += '[Review '+weapon+'](!cmd --button '+(style?'REVIEW_STYLE':'REVIEW_PROF')+'|'+weapon
-						+  '&#13;&#47;w gm &#37;{' + weapObj.dB + '|'+weapon+'})}}'
-						+  '{{desc=Level of '+weapon+' Proficiency\n'
-						+  '[Not Proficient](!cmd --set-prof NOT-PROF|'+weapon+'|'+weapType+')'
-						+  '[Proficient](!cmd --set-prof PROFICIENT|'+weapon+'|'+weapType+')'
-						+  '[Specialist](!cmd --set-prof SPECIALIST|'+weapon+'|'+weapType+')';
-				if (masterRange || meleeWeapon) content += '[Mastery](!cmd --set-prof MASTERY|'+weapon+'|'+weapType+')';
-				else content += '<span style=' + design.grey_button + '>Mastery</span>';
+				if (weapon) {
+					const weapObj = getAbility( (style ? fields.StylesDB : fields.WeaponDB), weapon, charCS, true );
+					content += '[Review '+weapon+'](!cmd --button '+(style?'REVIEW_STYLE':'REVIEW_PROF')+'|'+weapon
+							+  '&#13;&#47;w gm &#37;{' + weapObj.dB + '|'+(weapon.hyphened())+'})}}'
+							+  '{{Section=Level of '+weapon+' Proficiency\n'
+							+  '[Not Proficient](!cmd --set-prof ~NOT-PROF|'+weapon+'|'+weapType+')'
+							+  '[Proficient](!cmd --set-prof ~PROFICIENT|'+weapon+'|'+weapType+')'
+							+  '[Specialist](!cmd --set-prof ~SPECIALIST|'+weapon+'|'+weapType+')';
+					if (masterRange || meleeWeapon) content += '[Mastery](!cmd --set-prof ~MASTERY|'+weapon+'|'+weapType+')';
+					else content += '<span style=' + design.grey_button + '>Mastery</span>';
+				} else {
+					content += '<span style=' + design.grey_button + '>Review Weapon</span>}}'
+							+  '{{Section=Level of Proficiency\n'
+							+  '<span style=' + design.grey_button + '>Not Proficient</span>'
+							+  '<span style=' + design.grey_button + '>Proficient</span>'
+							+  '<span style=' + design.grey_button + '>Specialist</span>'
+							+  '<span style=' + design.grey_button + '>Mastery</span>'
+				}
+			};
+			const buttons = getProfButtons( selected, isDisplay );
+			setAttr( charCS, fields.ProfList, buttons.list );
+			content += '}}{{Section1=**Weapon Proficiencies**\n'
+					+  (buttons.profs || 'None') + '}}'
+					+  '{{Section2=**Fighting Styles**\n'
+					+  (buttons.styles || 'None') + '}}'
+					+  '{{Section3=**Related Weapon Types**\n'
+					+  (buttons.types || 'None') + '}}'
+					+  '{{Section4=Total Slots [['+attrLookup(charCS,fields.WeapProfSlotTotal)+']], Free Slots [['+attrLookup(charCS,fields.WeapProfSlotsRemain)+']]}}';
+			if (isDisplay) {
+				content += '{{desc3=To gain new proficiencies or improve existing ones, find and buy training. Alternatively, the GM can grant proficiencies.}}'
+				sendResponse(charCS,content,senderId,flags.feedbackName,flags.feedbackImg);
 			} else {
-				content += '<span style=' + design.grey_button + '>Review Weapon</span>}}'
-						+  '{{desc=Level of Proficiency\n'
-						+  '<span style=' + design.grey_button + '>Not Proficient</span>'
-						+  '<span style=' + design.grey_button + '>Proficient</span>'
-						+  '<span style=' + design.grey_button + '>Specialist</span>'
-						+  '<span style=' + design.grey_button + '>Mastery</span>'
-			}
-			buttons = getProfButtons( selected );
-			content += '}}{{desc1=Weapon Proficiencies\n'
-					+  buttons.profs + '\n'
-					+  'Related Weapon Types\n'
-					+  buttons.types + '}}'
-					+ '{{desc2=[Return to Token Menu](!cmd --abilities) or just do something else}}';
-			sendFeedback(content,flags.feedbackName,flags.feedbackImg);
+				content += '{{desc3=[Return to Token Menu](!cmd --abilities) or just do something else}}';
+				sendFeedback(content,flags.feedbackName,flags.feedbackImg);
+			};
 		} catch (e) {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
 		}
@@ -2132,7 +2441,8 @@ var CommandMaster = (function() {
 	async function makeClassMenu( args, selected, senderId, isGM, msg='' ) {
 		
 		try {
-			var chosen = args[1] || '',
+			
+			let	chosen = (args[1] || '').split('%%').shift(),
 				base = args[2] || 'Warrior',
 				fighter_class='Warrior', fighter_level=0, fighter_default='',
 				wizard_class='Wizard', wizard_level=0, wizard_default='',
@@ -2181,20 +2491,23 @@ var CommandMaster = (function() {
 				break;
 			};
 			
-			var	fighter_classes = getMagicList( fields.ClassDB, clTypeLists, 'warrior', senderId, 'Warrior|Fighter|Paladin|Ranger', true, 'Specify class' ),
-				fighter_def = abilityLookup( fields.ClassDB, fighter_class, charCS, true ),
-				wizard_classes = getMagicList( fields.ClassDB, clTypeLists, 'wizard', senderId, 'Wizard|Mage|Abjurer|Conjurer|Diviner|Enchanter|Illusionist|Invoker|Necromancer|Transmuter', true, 'Specify class' ),
-				wizard_def = abilityLookup( fields.ClassDB, wizard_class, charCS, true ),
-				priest_classes = getMagicList( fields.ClassDB, clTypeLists, 'priest', senderId, 'Priest|Cleric|Druid', true, 'Specify class' ),
-				priest_def = abilityLookup( fields.ClassDB, priest_class, charCS, true ),
-				rogue_classes = getMagicList( fields.ClassDB, clTypeLists, 'rogue', senderId, 'Rogue|Thief|Bard|Assassin', true, 'Specify class' ),
-				rogue_def = abilityLookup( fields.ClassDB, rogue_class, charCS, true ),
-				psion_classes = getMagicList( fields.ClassDB, clTypeLists, 'psion', senderId, 'Psionicist|Psion', true, 'Specify class' ),
-				psion_def = abilityLookup( fields.ClassDB, psion_class, charCS, true ),
-				races = getMagicList( fields.RaceDB, clTypeLists, 'humanoid', senderId, 'Human|Dwarf|Elf|Gnome|Half-Elf|Halfling|Half-Orc', true, 'Specify race' ),
-				creatures = getMagicList( fields.RaceDB, clTypeLists, 'creature', senderId, '-', true, 'Specify creature', true ),
-				containers = getMagicList( fields.RaceDB, clTypeLists, 'container', senderId, '-' );
-	//			race_def = abilityLookup( fields.RaceDB, race, charCS, true );
+			const fighter_classes = getMagicList( fields.ClassDB, clTypeLists, 'warrior', senderId, 'Warrior|Fighter|Paladin|Ranger', true, 'Specify class' ),
+				  fighter_def = abilityLookup( fields.ClassDB, fighter_class, charCS, true ),
+				  wizard_classes = getMagicList( fields.ClassDB, clTypeLists, 'wizard', senderId, 'Wizard|Mage|Abjurer|Conjurer|Diviner|Enchanter|Illusionist|Invoker|Necromancer|Transmuter', true, 'Specify class' ),
+				  wizard_def = abilityLookup( fields.ClassDB, wizard_class, charCS, true ),
+				  priest_classes = getMagicList( fields.ClassDB, clTypeLists, 'priest', senderId, 'Priest|Cleric|Druid', true, 'Specify class' ),
+				  priest_def = abilityLookup( fields.ClassDB, priest_class, charCS, true ),
+				  rogue_classes = getMagicList( fields.ClassDB, clTypeLists, 'rogue', senderId, 'Rogue|Thief|Bard|Assassin', true, 'Specify class' ),
+				  rogue_def = abilityLookup( fields.ClassDB, rogue_class, charCS, true ),
+				  psion_classes = getMagicList( fields.ClassDB, clTypeLists, 'psion', senderId, 'Psionicist|Psion', true, 'Specify class' ),
+				  psion_def = abilityLookup( fields.ClassDB, psion_class, charCS, true ),
+				  races = getMagicList( fields.RaceDB, clTypeLists, 'humanoid', senderId, 'Human|Dwarf|Elf|Gnome|Half-Elf|Halfling|Half-Orc', false, 'Specify race' ),
+				  creatures = getMagicList( fields.RaceDB, clTypeLists, 'creature', senderId, '-', true, 'Specify creature', true ),
+				  npcs = getMagicList( fields.RaceDB, clTypeLists, 'npc', senderId, '-', true, 'Specify NPC', races.split('|').map(m=>m.substring(0,m.indexOf(','))) ),
+				  services = getMagicList( fields.RaceDB, clTypeLists, 'service', senderId, '-', false, 'Specify a service' ),
+				  containers = getMagicList( fields.RaceDB, clTypeLists, 'container', senderId, '-' );
+				  
+//			log('makeClassMenu: npcs list = '+npcs);
 				
 			if (!fighter_level) {
 				fighter_class = '<span style='+design.dark_button+'>'+fighter_class+'</span>';
@@ -2229,11 +2542,11 @@ var CommandMaster = (function() {
 				base = 'Human';
 			}
 			
-			let content = '&{template:'+fields.defaultTemplate+'}{{name=Review & Set\nRace and Classes}}'
+			const content = '&{template:'+fields.menuTemplate+'}{{name=Review & Set\nRace and Classes}}'
 						+ (msg ? ('='+msg) : '')
 						+ '{{desc=Drop down lists show Races, Creatures, Containers and Classes defined in the Databases.  If not shown in a list, choose "Other" and it can be typed in at the next prompt.  Any class *can* be in any class field (even if not in the list for that field), especially to support multi-class characters.  Classes not found in the Class database will get the defaults for the field: Unrecognised Classes in the *Wizard* or *Priest* lines default to Wizard or Priest spellcasting rules.}}'
 						+ '{{desc1=Currently a'+('aeiouAEIOU'.includes(race[0])?'n':'')+' **'+race+'**\nChange to\n'
-						+ '<table><tr><td>[Race](!cmd --button '+BT.RACE+'|&#63;{Which Race?|'+races+'})</td>'+(isGM ? ('<td>[Creature](!cmd --button '+BT.CREATURE+'|&#63;{Which Creature?|'+creatures+'})</td><td>[Container](!cmd --button '+BT.CONTAINER+'|&#63;{Which Container?|'+containers+'})</td></tr></table>') : '')+'}}'
+						+ '<table><tr><td>[Race](!cmd --button '+BT.RACE+'|&#63;{Which Race?|'+races+'})</td>'+(isGM ? ('<td>[Creature](!cmd --button '+BT.CREATURE+'|&#63;{Which Creature?|'+creatures+'})</td><td>[NPC](!cmd --button '+BT.NPC+'|&#63;{Which NPC?|'+npcs+'})</td><td>[Service](!cmd --button '+BT.SERVICE+'|&#63;{Which Service?|'+services+'})</td><td>[Container](!cmd --button '+BT.CONTAINER+'|&#63;{Which Container?|'+containers+'})</td></tr></table>') : '')+'}}'
 						+ '{{desc2=<table>'
 						+ '<tr><td>['+fighter_class+'](!cmd --button '+BT.CLASS_F+'|&#63;{Which Warrior Class?|'+fighter_classes+'})</td><td>[Level '+fighter_level+'](!cmd --button '+BT.LEVEL_F+'|&#63;{Which Warrior Level?|'+fighter_level+'})</td><td>'+fighter_default+'</td></tr>'
 						+ '<tr><td>['+wizard_class+'](!cmd --button '+BT.CLASS_W+'|&#63;{Which Wizard Class?|'+wizard_classes+'})</td><td>[Level '+wizard_level+'](!cmd --button '+BT.LEVEL_W+'|&#63;{Which Wizard Level?|'+wizard_level+'})</td><td>'+wizard_default+'</td></tr>'
@@ -2249,6 +2562,9 @@ var CommandMaster = (function() {
 			} else {
 				sendResponse( charCS, content, null, flags.feedbackName, flags.feedbackImg, tokenID );
 			}
+			if (!charCS) {
+				sendError('No token selected, or token does not represent a valid character sheet. Please select a valid one before proceeding');
+			};
 			return;
 		} catch (e) {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
@@ -2258,14 +2574,15 @@ var CommandMaster = (function() {
 	/*
 	 * Handle a request to review a class definition
 	 */
-	 
-	var makeClassReviewDialogue = function( args, selected, isGM ) {
+
+	const makeClassReviewDialogue = function( args, selected, isGM ) {
 		
-		var chosen = args[1] || '',
-			base = args[2] || '',
-			classMenu = (args[3] || '') == 'true',
-			isClass = base.toLowerCase() != 'human',
-			tokenID, charCS,
+		const chosen = args[1] || '',
+			  base = args[2] || '',
+			  classMenu = (args[3] || '') == 'true',
+			  isClass = base.toLowerCase() != 'human';
+			  
+		let	tokenID, charCS,
 			content = '';
 		
 		if (selected && selected.length) {
@@ -2275,18 +2592,18 @@ var CommandMaster = (function() {
 
 		if (!charCS || !chosen.length) return;
 		
-		var type = isClass ? 'Class' : 'Race',
-			dB = isClass ? fields.ClassDB : fields.RaceDB,
-			def = getAbility( dB, chosen, charCS );
+		const type = isClass ? 'Class' : 'Race',
+			  dB = isClass ? fields.ClassDB : fields.RaceDB,
+			  def = getAbility( dB, chosen, charCS );
 			
 		if (def.obj) {
 			content = def.obj[1].body;
 			if (classMenu && isGM) {
-				content += '\n/w gm &{template:'+fields.defaultTemplate+'}{{name=Return to '+type+' Menu}}'
+				content += '\n/w gm &{template:'+fields.menuTemplate+'}{{name=Return to '+type+' Menu}}'
 						+  '{{desc=[Return to '+type+' Menu](!cmd --button '+BT.AB_CLASSES+')}}';
 			};
 		} else {
-			content = '&{template:'+fields.defaultTemplate+'}{{name='+chosen+'}}'
+			content = '&{template:'+fields.menuTemplate+'}{{name='+chosen+'}}'
 					+ '{{desc=This '+type+' has not been defined in the API '+dB+'.'
 					+ ' It will gain the defaults of the "'+base+'" base class.}}'
 					+ '{{desc1=Optionally [Display '+base+' '+type+' Definition](!cmd --button '+(isClass ? BT.REVIEW_CLASS : BT.REVIEW_RACE)+'|'+base+'|'+base+'|'+classMenu+')}}'
@@ -2307,19 +2624,10 @@ var CommandMaster = (function() {
 	 
 	var makeChangeImagesMenu = function( args, senderId, msg='' ) {
 		
-		var tokenID = args[0],
-			charCS = getCharacter(args[0]),
-			name = charCS.get('name'),
-			trapType = attrLookup( charCS, fields.Container_trap ),
-			lockType = attrLookup( charCS, fields.Container_lock ),
-			trapVars = parseInt(attrLookup( charCS, fields.Trap_vars )) || 0,
-			lockVars = parseInt(attrLookup( charCS, fields.Lock_vars )) || 0,
-			closedImg = attrLookup( charCS, fields.Token_closedImg ),
-			openImg = attrLookup( charCS, fields.Token_openImg ),
-			lockImgs = parseInt(attrLookup( charCS, fields.Lock_imgs )) || 0,
-			trapImgs = parseInt(attrLookup( charCS, fields.Trap_imgs )) || 0;
+		const tokenID = args[0],
+			  charCS = getCharacter(args[0]);
 			
-		var splitVariable = function( remVar ) {
+		const splitVariable = function( remVar ) {
 			let splitVar = [];
 			remVar = String(remVar);
 			while (remVar && remVar.length > 29) {
@@ -2330,25 +2638,29 @@ var CommandMaster = (function() {
 			return splitVar.join(' ');
 		};
 		
-		var getVars = function( charCS, varCount, prefix ) {
-			var varText = '';
+		const getVars = function( charCS, varCount, prefix ) {
+			let varText = '',
+				list = '',
+				vObj, v, c;
 			for (let i = 1; i <= varCount; i++) {
-				let vObj = attrLookup(charCS, [prefix+i,null]);
+				vObj = attrLookup(charCS, [prefix+i,null]);
 				if (!vObj) continue;
-				let v = vObj.get('max'), c = vObj.get('current');
-				varText += '<tr><td style="text-align:left">['+v+'](!cmd --button '+BT.TOKEN_IMG+'|'+tokenID+'|'+prefix+i+'|?{Enter '+v+'})</td><td style="text-align:left"><b>'+splitVariable(c.trim())+'</b></td></tr>';
+				v = vObj.get('max'), c = vObj.get('current');
+				if (v.toLowerCase().includes('creature')) list = getMagicList( fields.RaceDB, clTypeLists, ['creature','npc'], senderId, '-', true, 'Specify creature or NPC', true );
+				varText += '<tr><td style="text-align:left">['+v+'](!cmd --button '+BT.TOKEN_IMG+'|'+tokenID+'|'+prefix+i+'|?{Enter '+v+'|'+list+'})</td><td style="text-align:left"><b>'+splitVariable(c.trim())+'</b></td></tr>';
 			}
 			return varText;
 		};
 
-		var createImgTable = function( charCS, tokenID ) {
+		const createImgTable = function( charCS, tokenID ) {
 
-			var getImgs = function( charCS, tokenID, imgCount, cmd, prefix ) {
-				let buttons = [];
+			const getImgs = function( charCS, tokenID, imgCount, cmd, prefix ) {
+				let buttons = [],
+					imgObj, sizeObj, height;
 				for (let i = 1; i <= imgCount; i++) {
-					let imgObj = attrLookup(charCS,[prefix+i,null]);
-					let sizeObj = attrLookup(charCS,[prefix+i+'-size',null]);
-					let height = Math.floor(70 * (sizeObj ? ((parseInt(sizeObj.get('max')) || 70) / (parseInt(sizeObj.get('current')) || 70)) : 1));
+					imgObj = attrLookup(charCS,[prefix+i,null]);
+					sizeObj = attrLookup(charCS,[prefix+i+'-size',null]);
+					height = Math.floor(70 * (sizeObj ? ((parseInt(sizeObj.get('max')) || 70) / (parseInt(sizeObj.get('current')) || 70)) : 1));
 					imgObj && imgObj.get('current').trim().length ? imgObj : undefined;
 					buttons.push([(imgObj?('['+imgObj.get('max')+'](!cmd --button '+cmd+'|'+tokenID+'|'+prefix+i+')'):' '),(imgObj?('<img src="'+imgObj.get('current')+'" alt="'+imgObj.get('max')+'" width="70" height="'+height+'">') : '')]);
 				};
@@ -2366,10 +2678,18 @@ var CommandMaster = (function() {
 			return tableTxt + '</table>';
 		};
 		
+		const trapType = attrLookup( charCS, fields.Container_trap ),
+			  lockType = attrLookup( charCS, fields.Container_lock );
 		if (!trapType) setAttr( charCS, fields.Container_trap, (trapType = 'No-Trap'));
 		if (!lockType) setAttr( charCS, fields.Container_lock, (lockType = 'No-Lock'));
 				
-		var content = '&{template:RPGMdefault}{{name='+name+'\'s Images}}'+(msg ? ('{{Section='+msg+'}}') : '')
+		const name = charCS.get('name'),
+			  lockImgs = parseInt(attrLookup( charCS, fields.Lock_imgs )) || 0,
+			  trapImgs = parseInt(attrLookup( charCS, fields.Trap_imgs )) || 0,
+			  openImg = attrLookup( charCS, fields.Token_openImg ),
+			  closedImg = attrLookup( charCS, fields.Token_closedImg );
+
+		let content = '&{template:RPGMdefault}{{name='+name+'\'s Images}}'+(msg ? ('{{Section='+msg+'}}') : '')
 					+ '{{subtitle=Change Images}}{{Use=Selecting a button below will change that stored image to be the same as the currently selected token image}}'
 					+ '{{Section1=<table><tr><td>[Closed container](!cmd --button '+BT.TOKEN_IMG+'|'+tokenID+'|'+fields.Token_closedImg[0]+')</td><td>[Open container](!cmd --button '+BT.TOKEN_IMG+'|'+tokenID+'|'+fields.Token_openImg[0]+')</td></tr>'
 					+ '<tr><td>'+(closedImg ? ('<img src="'+closedImg+'" alt="Closed container">') : '')+'</td>'
@@ -2385,10 +2705,12 @@ var CommandMaster = (function() {
 				+  '<table><tr><td>Lock is ['+lockType+'](!cmd --button '+BT.LOCKTYPE+'|'+tokenID+'|?{Choose a lock type (or n0 lock&#41;|'+getMagicList(fields.AbilitiesDB,miTypeLists,'lock',senderId,'None')+'})</td>'
 				+  '<td>Trap is ['+trapType+'](!cmd --button '+BT.TRAPTYPE+'|'+tokenID+'|?{Choose a trap type (or no trap&#41;|'+getMagicList(fields.AbilitiesDB,miTypeLists,'trap',senderId,'None')+'})</td></tr></table>}}';
 				
+		const trapVars = parseInt(attrLookup( charCS, fields.Trap_vars )) || 0;
 		if (trapVars && trapVars != 0) {
 			content += '{{Section4=**Trap Variables**<br>For use in macros determining the action needed to open a trapped container. See the description of each container for details of how these should be set.<br>'
 					+ '<table style="text-align:left">'+getVars( charCS, trapVars, fields.Trap_varPrefix[0] )+'</table>}}';
 		}
+		const lockVars = parseInt(attrLookup( charCS, fields.Lock_vars )) || 0;
 		if (lockVars && lockVars != 0) {
 			content += '{{Section5=**Lock Variables**<br>For use in macros determining the action needed to open a locked container. See the description of each container for details of how these should be set.<br>'
 					+ '<table style="text-align:left">'+getVars( charCS, lockVars, fields.Lock_varPrefix[0] )+'</table>}}';
@@ -2405,38 +2727,36 @@ var CommandMaster = (function() {
 	 * API scripts; (2) a more complex menu allowing Ability macros to be set 
 	 * using commands registered by any API script.
 	 */
-	 
-	var makeAbilitiesMenu = function( args, selected ) {
+
+	const makeAbilitiesMenu = function( args, selected ) {
 		
-		var menuType = args[0] || BT.AB_SIMPLE,
-			regs = registeredAPI,
-			cmds,
-			content,
-			selButton = '<span style=' + design.selected_button + '>',
-			pc,
-			dm,
-			players = findObjs({type: 'player'}).map(p => (p.get('_displayname') + ',' + p.id)),
-			charIDs = [],
-			buttonType = function( buttonName, buttonCmd, api, action, question, defaultAns ) {
-				let abilityObjs = findAbilities( api, action, selected );
-				abilities[buttonName] = abilities[buttonName] || (abilityObjs && abilityObjs.length);
-				let	buttonText = (abilities[buttonName] ? selButton : '[')
-							   + buttonName
-							   + (abilities[buttonName] ? '</span>' : '](!cmd --button '+buttonCmd+'|'+menuType+'|'+buttonName+'|'+api+'|'+action+'|&#63;{'+question+'&#124;'+defaultAns+'})');
-				return buttonText;
-			};
+		if (!args) args = [];
+		
+		const menuType = args[0] || BT.AB_SIMPLE,
+			  regs = registeredAPI,
+			  selButton = '<span style=' + design.selected_button + '>',
+			  players = findObjs({type: 'player'}).map(p => (p.get('_displayname') + ',' + p.id));
+			  
+		let	pc = true,
+			dm = true;
 			
-		if (!selected || !selected.length) {
-			pc = dm = true;
-		} else {
-			let tokens = selected.map( s => getObj('graphic',s._id) );
+		const buttonType = function( buttonName, buttonCmd, api, action, question, defaultAns ) {
+			const abilityObjs = findAbilities( api, action, selected );
+			abilities[buttonName] = abilities[buttonName] || (abilityObjs && abilityObjs.length);
+			return (abilities[buttonName] ? selButton : '[')
+					+ buttonName
+					+ (abilities[buttonName] ? '</span>' : '](!cmd --button '+buttonCmd+'|'+menuType+'|'+buttonName+'|'+api+'|'+action+'|&#63;{'+question+'&#124;'+defaultAns+'})');
+		};
+			
+		if (selected && selected.length) {
+			const tokens = selected.map( s => getObj('graphic',s._id) );
 			pc = _.some( tokens, t => (!!t.get('showplayers_name') || (!!t.get('represents') && !!getObj('character',t.get('represents')).get('controlledby').trim().length)));
 			dm = _.some( tokens, t => (!t.get('showplayers_name') || (!t.get('represents') || !getObj('character',t.get('represents')).get('controlledby').trim().length)));
 		}
 			
-		content = '&{template:'+fields.defaultTemplate+'}{{name=Assign Abilities}}'
-				+ '{{desc=Click a button to add an Ability Action Button to the character sheets of the selected tokens.  More than one token can be selected at the same time.}}'
-				+ '{{desc1=<table><tr><td style="width:100px;">Ability</td><td>Description</td></tr>';
+		let content = '&{template:'+fields.menuTemplate+'}{{name=Assign Abilities}}'
+					+ '{{desc=Click a button to add an Ability Action Button to the character sheets of the selected tokens.  More than one token can be selected at the same time.}}'
+					+ '{{desc1=<table><tr><td style="width:100px;">Ability</td><td>Description</td></tr>';
 				
 		switch (menuType.toUpperCase()) {
 			
@@ -2467,7 +2787,6 @@ var CommandMaster = (function() {
 			break;
 		
 		default:
-			sendDebug('makeAbilitiesMenu: invalid menu type given');
 			sendError('Internal CommandMaster error');
 			return;
 		}
@@ -2477,7 +2796,8 @@ var CommandMaster = (function() {
 				+  '<tr><td colspan="2">[Check Who Controls What](!cmd --check-chars)</td></tr>'
 				+  '<tr><td width="50%">[Choose Race/Class](!cmd --button '+BT.AB_CLASSES+')</td><td width="50%">[Set Saving Throws](!attk --check-saves |'+menuType+'|0)</td></tr>'
 				+  '<tr><td width="50%">[Add to Spellbook](!cmd --add-spells MUSPELLS)</td><td width="50%">[Add to Proficiencies](!cmd --add-profs)</td></tr>'
-				+  '<tr><td colspan="2">[Manage Token Bars](!cmd --button '+BT.AB_MANAGE_TOKEN+'|'+menuType+')</td></tr>'
+				+  '<tr><td width="50%">'+(!selected || !selected.length ? ('<span style='+design.grey_button+'>') : '[')+'Copy Token Image'+(!selected || !selected.length ? '</span>' : ('](!cmd --copy-img '+selected[0]._id+')'))
+				+  '</td><td width="50%">[Manage Token Bars](!cmd --button '+BT.AB_MANAGE_TOKEN+'|'+menuType+')</td></tr>'
 				+  '<tr><td colspan="2">**Convert Character Sheet to RPGMaster**</td></tr>'
 				+  '<tr><td width="50%">[Convert Items](!cmd --conv-items)</td><td width="50%">[Convert Spells](!cmd --conv-spells)</td></tr>'
 				+  '</table></div>}}';
@@ -2492,10 +2812,9 @@ var CommandMaster = (function() {
 	 * adding action abilities to tokens.
 	 */
 	 
-	var makeAskReplace = function( args ) {
+	const makeAskReplace = function( args ) {
 		args.shift();
-		var buttonName = args[1],
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Replace existing '+buttonName+' Abilities?}}'
+		const content = '&{template:'+fields.menuTemplate+'}{{name=Replace existing '+args[1]+' Abilities?}}'
 					+ '{{desc=The selected ability already exists on one or more of the selected token(s).  Replacing or Removing them is NOT recommended.'
 					+ ' Selecting *Do Nothing* will still add the ability to those tokens that do not have it.   Are you sure you want to replace or remove existing abilities?}}'
 					+ '{{desc1=[ Replace ]('+fields.commandMaster+' --button '+BT.AB_REPLACE+'|'+args.join('|')+'|replace)'
@@ -2511,8 +2830,8 @@ var CommandMaster = (function() {
 	 * string replace with confirmation set on.
 	 */
 	 
-	var makeCheckReplace = function( args, charName, abilityName ) {
-		var content = '&{template:'+fields.defaultTemplate+'}{{name=Replace '+charName+' '+abilityName+' Ability String?}}'
+	const makeCheckReplace = function( args, charName, abilityName ) {
+		const content = '&{template:'+fields.menuTemplate+'}{{name=Replace '+charName+' '+abilityName+' Ability String?}}'
 					+ '{{desc=The ability **'+abilityName+'** on character sheet **'+charName+'** has the string '+args[1]+' which will be replaced with '+args[2]+'.'
 					+ '  Are you sure you want to replace this string in this ability?}}'
 					+ '{{desc1=[ Yes ]('+fields.commandMaster+' --button '+BT.STR_REPLACE+'|'+args[1]+'|'+args[2]+'|true|true)'
@@ -2530,10 +2849,10 @@ var CommandMaster = (function() {
 	 * ways of fixing the issues, where possible.
 	 */
 	 
-	async function makeCheckNamesMenu(args,silent=false) {
+	async function makeCheckNamesMenu(args,silent=false) { // senderId
 		
 		try {
-			var chosen = args[0],
+			let chosen = args[0],
 				msg = args[1];
 
 			silent = silent || (args[2] || '').toUpperCase() == 'SILENT';
@@ -2544,51 +2863,61 @@ var CommandMaster = (function() {
 							 token:'\\lbrak;Change the token name\\rbrak;\\lpar;^^command^^\\rpar; to remove any illegal characters - it may be that any character sheet that the token represents may need its name changing as well',
 							};
 			
-			var listProblemNames = function( args, objType, field, errMsg ) {
-				
-				var replacements = [[/\"/g,'&#34;'],
-									[/\$/g,'&#36;'],
-									[/\%/g,'&#37;'],
-									[/\'/g,'&#39;'],
-									[/\(/g,'&#40;'],
-									[/\)/g,'&#41;'],
-									[/\?/g,'&#63;'],
-									[/\@/g,'&#64;'],
-									[/\[/g,'&#91;'],
-									[/\\/g,'&#92;'],
-									[/\]/g,'&#93;'],
-									[/\{/g,'&#123;'],
-									[/\|/g,'&#124;'],
-									[/\}/g,'&#125;'],
-								  ],
-					list = findObjs({type:objType}),
-					chosen = args[0],
-					buttons = '';
-				
-				_.each( list, o => {
-					let name = o.get(field);
-					if (name && reInvalid.test(name)) {
-						let legal = name.replace(reInvalid,''),
-							selected = legal == chosen;
-						_.each( replacements, r => name = name.replace(r[0],r[1]) );
-						let msg = errMsg.replace('^^command^^',('\\api;cmd ~~button '+BT.CHANGE_NAME+'\\vbar;\\ques;{Set the name to \\vbar;'+legal+'}\\vbar;\\vbar;'+objType+'\\vbar;'+o.id+'\\vbar;'+field));
-						buttons += (selected ? ('<span style='+design.selected_button+'>') : '[')
-								+  name
-								+  (selected ? ('</span>') : ('](!cmd --check-names '+legal+'|'+msg+')'));
+			const listProblemNames = function( args, objType, field, errMsg ) {
+				return new Promise(resolve => {
+					let buttons = '';
+					try {
+						const list = findObjs({type:objType}),
+							  chosen = args[0],
+							  replacements = [[/\"/g,'&#34;'],
+											  [/\$/g,'&#36;'],
+											  [/\%/g,'&#37;'],
+											  [/\'/g,'&#39;'],
+											  [/\(/g,'&#40;'],
+											  [/\)/g,'&#41;'],
+											  [/\?/g,'&#63;'],
+											  [/\@/g,'&#64;'],
+											  [/\[/g,'&#91;'],
+											  [/\\/g,'&#92;'],
+											  [/\]/g,'&#93;'],
+											  [/\{/g,'&#123;'],
+											  [/\|/g,'&#124;'],
+											  [/\}/g,'&#125;'],
+											 ];
+						let	name, legal, selected, msg;
+						
+						_.each( list, o => {
+							name = o.get(field);
+							if (name && reInvalid.test(name)) {
+								legal = name.replace(reInvalid,'');
+								selected = legal == chosen;
+								_.each( replacements, r => name = name.replace(r[0],r[1]) );
+								msg = errMsg.replace('^^command^^',('\\api;cmd ~~button '+BT.CHANGE_NAME+'\\vbar;\\ques;{Set the name to \\vbar;'+legal+'}\\vbar;\\vbar;'+objType+'\\vbar;'+o.id+'\\vbar;'+field));
+								buttons += (selected ? ('<span style='+design.selected_button+'>') : '[')
+										+  name
+										+  (selected ? ('</span>') : ('](!cmd --check-names '+legal+'|'+msg+')'));
+							}
+						});
+					} catch (e) {
+						sendCatchError('AttackMaster',msg_orig[senderId],e);
+						errFlag = true;
+					} finally {
+						setTimeout(() => {
+							resolve(buttons || 'None');
+						}, 10);
 					}
 				});
-				return buttons || 'None';
 			}
 			
-			var illegalPlayers = listProblemNames(args,'player','_displayname',errMsgs.player),
-				illegalChars = listProblemNames(args,'character','name',errMsgs.character),
-				illegalTokens = listProblemNames(args,'graphic','name',errMsgs.token);
+			const illegalPlayers = await listProblemNames(args,'player','_displayname',errMsgs.player),
+				  illegalChars = await listProblemNames(args,'character','name',errMsgs.character),
+				  illegalTokens = await listProblemNames(args,'graphic','name',errMsgs.token);
 				
 			if (silent && illegalPlayers === 'None' && illegalChars ==='None' && illegalTokens === 'None') {
-				sendWait(findTheGM(),0);
+				sendWait(findTheGM(),0,'Cmd makeCheckNamesMenu');
 				return;
 			}
-			var	content = '&{template:'+fields.defaultTemplate+'}{{name=Detected Possible Problems}}'
+			const content = '&{template:'+fields.menuTemplate+'}{{name=Detected Possible Problems}}'
 						+ '{{Section1=**Player Names**\n'+illegalPlayers+'}}'
 						+ '{{Section3=**Character Names**\n'+illegalChars+'}}'
 						+ '{{Section4=**Token Names**\n'+illegalTokens+'}}'
@@ -2600,7 +2929,7 @@ var CommandMaster = (function() {
 						
 			sendFeedback( content );
 		} catch (e) {
-			sendCatchError('CommandMaster',msg_orig[senderId],e);
+			sendCatchError('CommandMaster',null,e);
 		}
 	}
 	
@@ -2609,50 +2938,120 @@ var CommandMaster = (function() {
 	 * not found in an RPGM database, with options to replace them 
 	 * with database items
 	 */
-	 
-	async function makeConvertItemsMenu( args, selected, senderId ) {
+
+	async function makeConvertItemsMenu( args, selected = [], senderId ) {
 		
 		try {
-			var cmd = args[0] || '',
-				toConvert = args[1] || '',
+			const cmd = args[0] || '',
+				  tablesToConvert = {full:['MELEE','RANGED','DMG','AMMO','WEAP','MONWEAP','GEAR','STORED','POTIONS','DUSTS','MISC','WANDS','SCROLLS','TREASURE','COINS','WPROF'],
+									 sort:['GEAR','STORED','POTIONS','DUSTS','MISC','WANDS','SCROLLS','TREASURE','COINS']
+									},
+				  quantifiedTables = ['WEAP','AMMO','STORED','GEAR','POTIONS','DUSTS','MISC','WANDS','SCOLLS','TREASURE','COINS'];
+				
+			let	toConvert = args[1] || '',
 				replaceWith = (args[2] || '').replace(/\s/g,'-'),
 				setQty = parseInt(args[3]),
+				notRPGM = false,
 				tokenID, charCS,
-				miList = [],
-				blank = true,
-				msg, content, Items;
+				msg, content, Items, r,
+				name, def, qty, specs, Profs, row;
 				
-			var storeItem = function( Items, fromName, toName, speed, qty ) {
-				let i = Items.tableFind( fields.Items_name, fromName );
-				do {
-					if (_.isUndefined(i)) i = Items.tableFind( fields.Items_name, '-' );
-					if (_.isUndefined(i)) i = Items.addTableRow().sortKeys.length - 1;
-					if (!_.isUndefined(i)) {
-						let values = Items.copyValues();
-						values[fields.Items_name[0]][fields.Items_name[1]] = values[fields.Items_trueName[0]][fields.Items_trueName[1]] = toName;
-						values[fields.Items_speed[0]][fields.Items_speed[1]] = values[fields.Items_trueSpeed[0]][fields.Items_trueSpeed[1]] = speed;
-						values[fields.Items_qty[0]][fields.Items_qty[1]] = values[fields.Items_trueQty[0]][fields.Items_trueQty[1]] = qty;
-						Items = Items.addTableRow( i, values );
-					}
-					i = Items.tableFind( fields.Items_name, fromName );
-				} while ((fromName !== toName) && !_.isUndefined(i));
-				return Items;
+			const updateItemAttr = function( charCS, item, f='', t='' ) {
+				
+				let attrName;
+				filterObjs( obj => {
+					if (obj.get('type') !== 'attribute' || obj.get('characterid') !== charCS.id) return false;
+					attrName = obj.get('name');
+					if (attrName.startsWith('-') || attrName.startsWith('ct-')) return false;
+					if (attrName.startsWith((fields.ItemVar[0]+item+'+'+f+'-'))) {
+						obj.set('name', attrName.replace('+'+f+'-','+'+t+'-'));
+					} else if (attrName.includes(item)) {
+						if (attrName.endsWith('-')) attrName = attrName.substring(0,attrName.length-1);
+						if (attrName.startsWith(fields.ItemMUspellsList[0]) || attrName.startsWith(fields.ItemMUspellValues[0]) || attrName.startsWith(fields.ItemPRspellsList[0]) || attrName.startsWith(fields.ItemPRspellValues[0]) || attrName.startsWith(fields.ItemPowersList[0]) || attrName.startsWith(fields.ItemPowerValues[0]) || attrName.startsWith(fields.MIspellPrefix[0]) || attrName.startsWith(fields.MIpowerPrefix[0])) {
+							if (attrName.endsWith(item)) {
+								obj.set('name',attrName+'+'+t);
+							} else if (f !== t && new RegExp('('+item+'.*?\\+)'+f,'i').test(attrName)) {
+								obj.set('name',attrName.replace(new RegExp('('+item+'.*?)\\+'+f+'(.*?)$','i'),'$1$2+'+t));
+							} else if (f !== t && new RegExp('('+item+'-[^\\+]*?)$','i').test(attrName)) {
+								obj.set('name',attrName.replace(new RegExp('('+item+'-[^\\+]*?)$','i'),'$1+'+t));
+							}
+						}
+					};
+					return true;
+				});
 			};
+				
+			const storeItem = function( Items, from, fromName, fromTable, toName, speed, qty ) {
 
+				if (fromName !== toName) [from,fromTable] = tableGroupFind( Items, 'name', fromName );
+				const toObj = abilityLookup( fields.MagicItemDB, toName, charCS ),
+					  toTable = !toObj.obj ? 'GEAR' : (getItemTable( toObj.obj[1].type ) || 'GEAR');
+				let	to, toValues, fromValues;
+				do {
+					to = from;
+					if (fromTable !== toTable) to = Items[toTable].tableFind( fields[Items[toTable].fieldGroup+'name'], '-' );
+					if (_.isUndefined(to)) to = Items[toTable].addTableRow().sortKeys.length - 1;
+					if (!_.isUndefined(to)) {
+						let toIndex = indexTableGroup( Items, toTable, to ),
+							toTrueName = _.isUndefined(from) ? toName : (Items[fromTable].tableLookup( fields.Items_trueName, from, false ) || toName),
+							toTrueSpeed = speed,
+							toTrueQty = qty,
+							toP = Items[toTable].fieldGroup,
+							fromP = Items[fromTable].fieldGroup,
+							toValLine = (p,t,v) => {toValues[fields[p+t][0]][fields[p+t][1]] = v},
+							fromValLine = (p,t) => fromValues[fields[p+t][0]][fields[p+t][1]];
+						if (fromTable !== toTable) {
+							toValues = Items[toTable].copyValues();
+							if (fromName === toName) {
+								fromValues = Items[fromTable].copyRow(from);
+								toTrueName = fromValLine(fromP,'trueName');
+								toTrueSpeed = fromValLine(fromP,'trueSpeed');
+								toTrueQty = fromValLine(fromP,'trueQty');
+								toValLine(toP,'cost',fromValLine(fromP,'cost'));
+								toValLine(toP,'type',fromValLine(fromP,'type'));
+								toValLine(toP,'reveal',fromValLine(fromP,'reveal'));
+								toValLine(toP,'trueType',fromValLine(fromP,'trueType'));
+								toValLine(toP,'carried',fromValLine(fromP,'carried'));
+//								toValLine(toP,'weight',fromValLine(fromP,'weight'));
+							};
+						} else {
+							toValues = Items[toTable].copyRow(to);
+						};
+						if (toObj) toValLine(toP,'cost',resolveData( toName, fields.MagicItemDB, reItemData, charCS ).parsed.cost || 0);
+						toValLine(toP,'name',toName);
+						toValLine(toP,'trueName',toTrueName);
+						toValLine(toP,'speed',speed);
+						toValLine(toP,'trueSpeed',toTrueSpeed);
+						toValLine(toP,'qty',qty);
+						toValLine(toP,'trueQty',toTrueQty);
+						Items[toTable] = Items[toTable].addTableRow( to, toValues );
+						updateItemAttr( Items[toTable].character, fromName, from, Items[toTable].rowID(to) );
+						updateItemAttr( Items[toTable].character, fromName, Items[fromTable].rowID(from), Items[toTable].rowID(to) );
+						if (from !== to || fromTable !== toTable) {
+							Items[fromTable] = Items[fromTable].addTableRow(from);
+						}
+					} else {
+						toTable = fromTable;
+					};
+					if (fromName !== toName) [from,fromTable] = tableGroupFind( Items, 'name', fromName );
+				} while ((fromName !== toName) && !_.isUndefined(from));
+				return [Items,toTable];
+			};
+			
 			_.each( selected, e => {
 				tokenID = e._id;
 				charCS = getCharacter(tokenID);
 				if (!charCS) return;
-				Items = getTable( charCS, fieldGroups.MI );
 				if (isNaN(setQty)) setQty = 1;
 				if (toConvert.length && replaceWith.length && cmd === BT.STORE_ITEM) {
-					let r = abilityLookup( fields.MagicItemDB, replaceWith, null, true, false );
+					r = abilityLookup( fields.MagicItemDB, replaceWith, null, true, false );
 					if (r.obj) {
-						Items = storeItem( Items, toConvert, replaceWith, r.obj[1].ct, setQty );
 						if (toConvert !== replaceWith) {
-							let specs = r.specs();
-							let Profs = getTable( charCS, fieldGroups.WPROF );
-							let row = Profs.tableFind( fields.WP_name, toConvert );
+							Items = getTableGroup( charCS, fieldGroups.MI );
+							[Items] = storeItem( Items, null, toConvert, null, replaceWith, r.obj[1].ct, setQty );
+							specs = r.specs();
+							Profs = getTable( charCS, fieldGroups.WPROF );
+							row = Profs.tableFind( fields.WP_name, toConvert );
 							while (!_.isUndefined(row)) {
 								Profs = Profs.tableSet( fields.WP_name, row, replaceWith );
 								Profs = Profs.tableSet( fields.WP_type, row, specs[0][4] );
@@ -2660,34 +3059,52 @@ var CommandMaster = (function() {
 							}
 						}
 					}
+//					msg = toConvert + ' has been replaced with ' + replaceWith;
+//					toConvert = replaceWith = '';
+//					setQty = 1;
+	//				sendAPI( '!attk --check-ac '+tokenID+'|' );
+					sendAPI( '!attk --nowaitmsg --check-ac '+tokenID+'|silent' );
+				};
+			});
+			if (selected.length) {
+				if (cmd === BT.STORE_ITEM) {
 					msg = toConvert + ' has been replaced with ' + replaceWith;
 					toConvert = replaceWith = '';
 					setQty = 1;
-	//				sendAPI( '!attk --check-ac '+tokenID+'|' );
-					sendAPI( '!attk --check-ac '+tokenID+'|silent' );
 				} else if (cmd === BT.FROMITEM) {
 					msg = 'Selected to replace '+toConvert;
 				} else if (cmd === BT.TOITEM) {
 					msg = 'Selected to convert to '+replaceWith;
 				};
-			});
+			};
 
-			if (!cmd.length) {
-				_.each( selected, e => {
-					tokenID = e._id;
+			if (!cmd.length || cmd === BT.SORT_ITEMS) {
+				if (!_.size(selected)) {
+					const curToken = getObj('graphic',toConvert);
+					if (!_.isUndefined(curToken)) selected[0] = curToken;
+				};
+				let msVersion, Weaps, toType;
+				for (const e of selected) {
+					tokenID = e._id || e.id;
 					charCS = getCharacter(tokenID);
 					if (!charCS) return;
-					Items = getTable( charCS, fieldGroups.MI );
-					_.each( ['MELEE','RANGED','DMG','AMMO','MONWEAP','GEAR','STORED','DUSTS','SCROLLS','WPROF'], type => {
-						let Weaps = getTable( charCS, fieldGroups[type] );
-						for (let r=Weaps.table[1]; r<Weaps.sortKeys.length; r++) {
-							let name = Weaps.tableLookup( fields[Weaps.fieldGroup+'name'], r );
-							let def = abilityLookup( fields.MagicItemDB, name, charCS, true, false );
-							let qty = (['AMMO','GEAR','STORED','DUSTS','SCOLLS'].includes(type)) ? (Weaps.tableLookup( fields[Weaps.fieldGroup+'qty'], r ) || 1) : 1;
+					msVersion = attrLookup(charCS,fields.msVersion);
+					notRPGM = notRPGM || !msVersion;
+					Items = getTableGroup( charCS, fieldGroups.MI );
+					_.each( tablesToConvert[(!msVersion ? 'full' : 'sort')], type => {
+						Weaps = getTable( charCS, fieldGroups[type] );
+						if (_.isUndefined(Weaps)) return;
+						for (r=Weaps.table[1]; r<Weaps.sortKeys.length; r++) {
+							name = Weaps.tableLookup( fields[Weaps.fieldGroup+'name'], r );
+							def = abilityLookup( fields.MagicItemDB, name, charCS, true, false );
+							qty = (quantifiedTables.includes(type)) ? (Weaps.tableLookup( fields[Weaps.fieldGroup+'qty'], r ) || 1) : 1;
 							if (name && name !== '-') {
 								if (type !== 'WPROF') {
-									Items = storeItem( Items, name, name, (def.obj ? def.obj[1].ct : 5), qty );
-									if (blank) Weaps = Weaps.addTableRow(r);
+									toType = type;
+									[Items,toType] = storeItem( Items, r, name, type, name, (def.obj ? def.obj[1].ct : 5), qty );
+									if (type !== toType) {
+										Weaps = Weaps.addTableRow(r);
+									};
 								} else if (!!def.obj) {
 									let specs = def.specs();
 									Weaps = Weaps.tableSet( fields.WP_type, r, specs[0][4] );
@@ -2695,32 +3112,49 @@ var CommandMaster = (function() {
 							}
 						};
 					});
-				});
+					if (csVer(charCS) < 4.1) {
+						setAttr( charCS, fields.msVersion, version );
+						convertMoney( charCS );
+					};
+					for (const table in Items) {
+						Items[table] = await removeBlankLines( Items[table] );
+					};
+					setTimeout( handleCheckWeapons, 1000, tokenID, charCS );
+				};
 			};
 
+			let miList = [];
 			_.each( selected, e => {
 				tokenID = e._id;
 				charCS = getCharacter(tokenID);
 				if (!charCS) return;
-				_.each( ['MI','WPROF'], type => {
+				_.each( ['GEAR','POTIONS','DUSTS','MISC','WANDS','SCROLLS','TREASURE','COINS','WPROF'], type => {
 					Items = getTable( charCS, fieldGroups[type] );
-					for (let r=Items.table[1]; r<Items.sortKeys.length; r++) {
-						let name = Items.tableLookup( fields[Items.fieldGroup+'name'], r );
-						let def = abilityLookup( fields.MagicItemDB, name, charCS, true, false );
-						let qty = (type !== 'MI') ? 0 : (Items.tableLookup( fields.Items_qty, r ) || 1);
-						if ((!def.obj) && name && name !== '-') {
-							miList.push({name:name,qty:qty});
-						}
+					for (r=Items.table[1]; r<Items.sortKeys.length; r++) {
+						name = Items.tableLookup( fields[Items.fieldGroup+'name'], r );
+						if (name && name !== '-' && (name || '').toLowerCase() !== 'innate') {
+							def = abilityLookup( fields.MagicItemDB, name, charCS, true, false );
+							if (type !== 'WPROF') {
+								qty = (Items.tableLookup( fields.Items_qty, r ) || 1);
+							} else {
+								if (!def.obj) def = abilityLookup( fields.StylesDB, name, charCS, true, false );
+								qty = 0;
+							};
+							if (!def.obj) {
+								miList.push({name:name,qty:qty});
+							};
+						};
 					};
 				});
 			});
 			miList = _.chain(miList.filter(mi => !!mi.name)).sortBy('name').uniq(true).value();
-
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Unknown Items}}';
+			
+			content = '&{template:'+fields.menuTemplate+'}{{name=Unknown Items}}';
 			if (!miList.length) {
-				content += '{{Section1=All equipment is fully specified and supported by the RPGMaster databases. Use *Attk Menu / Change Weapon* dialogue (or *!attk --weapon* command)'
-						+  'to take weapons in-hand ready to do attacks.}}';
-			} else {
+				content += '{{Section1=All equipment is fully specified and supported by the RPGMaster databases, and sorted into appropriate tables. Use *Attk Menu / Change Weapon* dialogue (or *!attk --weapon* command)'
+						+  ' to take weapons in-hand ready to do attacks.}}';
+				sendFeedback( content );
+			} else if (miList.length) {
 				content += (msg && msg.length ? '{{Section='+msg+'}}' : '')
 						+ '{{Section1=The items of equipment listed below have not been found in the RPGMaster databases. Please replace where possible with equivalent database items, so that the APIs deliver you '
 						+ 'the best possible game-play experience. Select an item from the list, and a replacement using one of the item type buttons below, then convert it using the [Convert] button. Those left as '
@@ -2732,14 +3166,14 @@ var CommandMaster = (function() {
 				});
 				content += ('Add Item' !== toConvert ? ('[Add Item](!cmd --button '+BT.FROMITEM+'|Add Item|'+replaceWith+'|0})') : ('<span style=' + design.selected_button + '>Add Item</span>'));
 
-				let weapons = getMagicList(fields.MagicItemDB,miTypeLists,'weapon',senderId),
-					ammo = getMagicList(fields.MagicItemDB,miTypeLists,'ammo',senderId),
-					armour = getMagicList(fields.MagicItemDB,miTypeLists,'armour',senderId),
-					potions = getMagicList(fields.MagicItemDB,miTypeLists,'potion',senderId),
-					scrolls = getMagicList(fields.MagicItemDB,miTypeLists,'scroll',senderId),
-					rods = getMagicList(fields.MagicItemDB,miTypeLists,'rod',senderId),
-					rings = getMagicList(fields.MagicItemDB,miTypeLists,'ring',senderId),
-					misc = getMagicList(fields.MagicItemDB,miTypeLists,'miscellaneous',senderId);
+				const weapons = getMagicList(fields.MagicItemDB,miTypeLists,'weapon',senderId),
+					  ammo = getMagicList(fields.MagicItemDB,miTypeLists,'ammo',senderId),
+					  armour = getMagicList(fields.MagicItemDB,miTypeLists,'armour',senderId),
+					  potions = getMagicList(fields.MagicItemDB,miTypeLists,'potion',senderId),
+					  scrolls = getMagicList(fields.MagicItemDB,miTypeLists,'scroll',senderId),
+					  rods = getMagicList(fields.MagicItemDB,miTypeLists,'rod',senderId),
+					  rings = getMagicList(fields.MagicItemDB,miTypeLists,'ring',senderId),
+					  misc = getMagicList(fields.MagicItemDB,miTypeLists,'miscellaneous',senderId);
 				
 				content += '}}{{Section4=**Lists of Possible Replacements**}}'
 						+ '{{Section5=[Weapon](!cmd --button '+BT.TOITEM+'|'+toConvert+'|?{Weapon to store|'+weapons+'}|'+setQty+')'
@@ -2753,8 +3187,9 @@ var CommandMaster = (function() {
 						+ '{{Section6='+(replaceWith.length ? ('[Review '+replaceWith+'](!cmd --button '+BT.REVIEW_ITEM+'|'+toConvert+'|'+replaceWith+'|'+setQty+')') : ('<span style='+design.grey_button+'>Review Item</span>'))
 						+ (replaceWith.length && toConvert.length ? ('[Convert '+toConvert+' to '+replaceWith+'](!cmd --button '+BT.STORE_ITEM+'|'+toConvert+'|'+replaceWith+'|'+(setQty==0 ? '&#63;{How many to add?}' : setQty)+')') : ('<span style='+design.grey_button+'>Convert Item</span>'))
 						+ '}}{{Section7=[Return to TokenEdit menu](!cmd --abilities)}}';
+				sendFeedback( content );
 			};
-			sendFeedback( content );
+			
 		} catch (e) {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
 		}
@@ -2765,28 +3200,27 @@ var CommandMaster = (function() {
 	 * a character sheet against the RPGMaster databases, and then replace 
 	 * any not found in the databases with appropriate alternatives.
 	 */
-	
-	var spells2Conv = {
+
+	const spells2Conv = {
 		mu: [],
 		pr: [],
 		pw: [],
 	}
-	
+/
 	async function makeConvertSpellsMenu( args, selected, senderId ) {
 		
 		try {
-			var cmd = args[0] || '',
-				caster = args[1] || '',
-				fromLevel = parseInt(args[2]) || 1,
+			const cmd = args[0] || '',
+				  castType = args[1] || '',
+				  isPower = castType === 'pw',
+				  isWizard = castType === 'mu';
+
+			let	fromLevel = parseInt(args[2]) || 1,
 				fromName = args[3] || '',
 				toType = args[4] || '',
 				toLevel = parseInt(args[5]) || 1,
 				toName = (args[6] || '').replace(/\s/g,'-'),
 				msg = args[7],
-				isPower = caster === 'pw',
-				isWizard = caster === 'mu',
-				powerType = '',
-				powerDB = '',
 				content, tokenID, charCS;
 				
 			if (cmd === BT.FROMSPELL) {
@@ -2796,14 +3230,14 @@ var CommandMaster = (function() {
 			msg = msg || (cmd === BT.FROMSPELL ? ('Selected '+fromName+' to convert') : (cmd === BT.TOSPELL ? ('Selected '+toName+' as a replacement') : (cmd === BT.CONVSPELL ? ('Converting '+fromName+' to '+toName) : '')));
 
 			if (!(spells2Conv.mu.length || spells2Conv.pr.length || spells2Conv.pw.length)) {
+				let def, spellbook;
 				_.each( selected, e => {
 					tokenID = e._id;
 					charCS = getCharacter( tokenID );
 					_.each( spellLevels, (levels,c) => {
 						_.each( levels, (col, l) => {
 							if (!l || !['mu','pr','pw'].includes(c)) return;
-							let def,
-								spellbook = (attrLookup( charCS, [fields.Spellbook[0]+col.book,fields.Spellbook[1]] ) || '').split('|');
+							spellbook = (attrLookup( charCS, [fields.Spellbook[0]+col.book,fields.Spellbook[1]] ) || '').split('|');
 							_.each(spellbook, spell => {
 								if (!spell || !spell.length) return;
 								def = ((c === 'pw') ? findPower( charCS, spell, true, false ) : abilityLookup( ((c === 'mu') ? fields.MU_SpellsDB : fields.PR_SpellsDB), spell, null, true, false ));
@@ -2823,35 +3257,61 @@ var CommandMaster = (function() {
 				toName = '';
 			} else if (fromName.length && toName.length && cmd === BT.CONVSPELL) {
 				toName = (isPower && toType !== 'pw') ? (toType.toUpperCase()+'-'+toName) : toName;
+				const spellObj = (isPower ? findPower( null, toName, true, false ) : abilityLookup( (isWizard ? fields.MU_SpellsDB : fields.PR_SpellsDB), toName, null, true, false ));
+				let	spellbook, spellSpecs, spellData, altTable, values;
 				_.each( selected, e => {
 					tokenID = e._id;
 					charCS = getCharacter( tokenID );
-					let spellbook = '|'+(attrLookup( charCS, [fields.Spellbook[0]+spellLevels[caster][fromLevel].book, fields.Spellbook[1]] ) || '')+'|';
+					spellbook = '|'+(attrLookup( charCS, [fields.Spellbook[0]+spellLevels[castType][fromLevel].book, fields.Spellbook[1]] ) || '')+'|';
 					spellbook = spellbook.replace('|'+fromName+'|',(!isPower && fromLevel !== toLevel ? '|' : '|'+toName+'|'));
-					setAttr( charCS, [fields.Spellbook[0]+spellLevels[caster][fromLevel].book, fields.Spellbook[1]], _.uniq(spellbook.split('|').filter(s => !!s).sort(),true).join('|') );
+					setAttr( charCS, [fields.Spellbook[0]+spellLevels[castType][fromLevel].book, fields.Spellbook[1]], _.uniq(spellbook.split('|').filter(s => !!s).sort(),true).join('|') );
 					if (!isPower && fromLevel !== toLevel) {
-						spellbook = '|'+(attrLookup( charCS, [fields.Spellbook[0]+spellLevels[caster][toLevel].book, fields.Spellbook[1]] ) || '')+'|';
+						spellbook = '|'+(attrLookup( charCS, [fields.Spellbook[0]+spellLevels[castType][toLevel].book, fields.Spellbook[1]] ) || '')+'|';
 						if (!spellbook.includes('|'+toName+'|')) {
 							spellbook += toName+'|';
 						}
-						setAttr( charCS, [fields.Spellbook[0]+spellLevels[caster][toLevel].book, fields.Spellbook[1]], spellbook.split('|').filter(s => !!s).sort().join('|') );
+						setAttr( charCS, [fields.Spellbook[0]+spellLevels[castType][toLevel].book, fields.Spellbook[1]], spellbook.split('|').filter(s => !!s).sort().join('|') );
+					};
+					altTable = getTable( charCS, (isPower ? fieldGroups.ALTPWR : (isWizard ? fieldGroups.ALTWIZ : fieldGroups.ALTPRI )));
+					if (altTable) {
+						values = altTable.copyValues();
+						if (isPower) {
+							values[fields.AltPowers_name[0]][fields.AltPowers_name[1]] = toName;
+							values[fields.AltPowers_castValue[0]][fields.AltPowers_castValue[1]] = 0;
+							values[fields.AltPowers_castMax[0]][fields.AltPowers_castMax[1]] = 0;
+							values[fields.AltPowers_effect[0]][fields.AltPowers_effect[1]] = '!magic --cast-spell POWER|'+tokenID;
+						} else {
+							values[fields.AltSpells_name[0]][fields.AltSpells_name[1]] = toName;
+							values[fields.AltSpells_remaining[0]][fields.AltSpells_remaining[1]] = 0;
+							values[fields.AltSpells_memorized[0]][fields.AltSpells_memorized[1]] = 0;
+							values[fields.AltSpells_effect[0]][fields.AltSpells_effect[1]] = '!magic --cast-spell MU-PR|'+tokenID;
+							if (spellObj.obj) {
+								spellSpecs = spellObj.specs();
+								spellData = parseData( spellObj.data(), reSpellSpecs );
+								values[fields.AltSpells_level[0]][fields.AltSpells_level[1]] = toLevel;
+								values[fields.AltSpells_school[0]][fields.AltSpells_school[1]] = spellSpecs[0][4];
+								values[fields.AltSpells_speed[0]][fields.AltSpells_speed[1]] = spellData.speed;
+								values[fields.AltSpells_range[0]][fields.AltSpells_range[1]] = (spellObj.obj[1].body.match(/{{range=(^})}}/i) || ['',''])[1];
+								values[fields.AltSpells_aoe[0]][fields.AltSpells_aoe[1]] = (spellObj.obj[1].body.match(/{{aoe=(^})}}/i) || ['',''])[1];
+							};
+						};
+						altTable.addTableRow( altTable.tableFind( fields[altTable.fieldGroup+'name'], fromName ), values );
 					};
 				});
-				let def = (isPower ? findPower( null, toName, true, false ) : abilityLookup( (isWizard ? fields.MU_SpellsDB : fields.PR_SpellsDB), toName, null, true, false ));
-				spells2Conv[caster] = (!def.obj) ? spells2Conv[caster].map( s => {s.name = ((s.name === fromName) ? toName : s.name); return s;}) : spells2Conv[caster].filter( s => s.name != fromName );
+				spells2Conv[castType] = (!spellObj.obj) ? spells2Conv[castType].map( s => {s.name = ((s.name === fromName) ? toName : s.name); return s;}) : spells2Conv[castType].filter( s => s.name != fromName );
 				fromName = toName = toType = '';
 				fromLevel = toLevel = 1;
 			};
 
 			if (!(spells2Conv.mu.length || spells2Conv.pr.length || spells2Conv.pw.length)) {
-				content = '&{template:'+fields.defaultTemplate+'}{{title=All Spells & Powers Converted}}'
+				content = '&{template:'+fields.menuTemplate+'}{{title=All Spells & Powers Converted}}'
 						+ '{{desc=All spells and powers have been moved to their spellbooks and checked against the RPGMaster databases for validity. '
 						+ 'They now need to memorise (or re-memorise) their spells for the day and their powers using the appropriate menus, dialogues and commands provided by RPGMaster.}}';
 				sendFeedback( content );
 				return;
 			};
 			
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Unknown Spells}}'
+			content = '&{template:'+fields.menuTemplate+'}{{name=Unknown Spells}}'
 					+ (msg && msg.length ? '{{Section='+msg+'}}' : '')
 					+ '{{Section1=The spells listed below have not been found in the RPGMaster databases. Select a spell from the list, and a replacement using the spell '
 					+ 'lists.  The spell can be converted using the [Convert] button. Unknown spells are not guaranteed to work with the APIs, '
@@ -2870,18 +3330,18 @@ var CommandMaster = (function() {
 				if (c === 'pr') content += '}}{{Section4=**Powers to replace**\n';
 			});
 			
-			muSpells = getMagicList( fields.MU_SpellsDB, spTypeLists, 'muspelll'+toLevel, senderId ),
-			prSpells = getMagicList( fields.PR_SpellsDB, spTypeLists, 'prspelll'+toLevel, senderId ),
-			powers = getMagicList( fields.PowersDB, spTypeLists, 'power', senderId );
+			const muSpells = getMagicList( fields.MU_SpellsDB, spTypeLists, 'muspelll'+toLevel, senderId ),
+				  prSpells = getMagicList( fields.PR_SpellsDB, spTypeLists, 'prspelll'+toLevel, senderId ),
+				  powers = getMagicList( fields.PowersDB, spTypeLists, 'power', senderId );
 			
 			content += '}}{{Section5=**Spell Database Lists**\n'
 					+  '*Can access other levels from drop down lists*\n'
 					+  '*Powers can also be chosen from spells*\n'
-					+  '[Wizard L'+toLevel+'](!cmd --button '+BT.TOSPELL+'|'+caster+'|'+fromLevel+'|'+fromName+'|mu|'+toLevel+'|&#63;{Which spell is a substitute for '+fromName+'?&#124;'+muSpells+'|Level1|Level2|Level3|Level4|Level5|Level6|Level7|Level8|Level9})'
-					+  '[Priest L'+toLevel+'](!cmd --button '+BT.TOSPELL+'|'+caster+'|'+fromLevel+'|'+fromName+'|pr|'+toLevel+'|&#63;{Which spell is a substitute for '+fromName+'?&#124;'+prSpells+'|Level1|Level2|Level3|Level4|Level5|Level6|Level7})'
-					+  '[Powers](!cmd --button '+BT.TOSPELL+'|'+caster+'|'+fromLevel+'|'+fromName+'|pw|'+toLevel+'|&#63;{Which spell is a substitute for '+fromName+'?&#124;'+powers+'})'
-					+  '}}{{Section6='+(toType && toName ? ('[Review '+toName+'](!cmd --button '+BT.REVIEW_SPELL+'|'+caster+'|'+fromLevel+'|'+fromName+'|'+toType+'|'+toLevel+'|'+toName+')&#13;') : ('<span style='+design.grey_button+'>Review Spell</span>'))
-					+  ' or '+(fromName && toName ? ('[Convert '+fromName+' to '+toName+'](!cmd --button '+BT.CONVSPELL+'|'+caster+'|'+fromLevel+'|'+fromName+'|'+toType+'|'+toLevel+'|'+toName+')') : ('<span style='+design.grey_button+'>Convert Spell</span>'))
+					+  '[Wizard L'+toLevel+'](!cmd --button '+BT.TOSPELL+'|'+castType+'|'+fromLevel+'|'+fromName+'|mu|'+toLevel+'|&#63;{Which spell is a substitute for '+fromName+'?&#124;'+muSpells+'|Level1|Level2|Level3|Level4|Level5|Level6|Level7|Level8|Level9})'
+					+  '[Priest L'+toLevel+'](!cmd --button '+BT.TOSPELL+'|'+castType+'|'+fromLevel+'|'+fromName+'|pr|'+toLevel+'|&#63;{Which spell is a substitute for '+fromName+'?&#124;'+prSpells+'|Level1|Level2|Level3|Level4|Level5|Level6|Level7})'
+					+  '[Powers](!cmd --button '+BT.TOSPELL+'|'+castType+'|'+fromLevel+'|'+fromName+'|pw|'+toLevel+'|&#63;{Which spell is a substitute for '+fromName+'?&#124;'+powers+'})'
+					+  '}}{{Section6='+(toType && toName ? ('[Review '+toName+'](!cmd --button '+BT.REVIEW_SPELL+'|'+castType+'|'+fromLevel+'|'+fromName+'|'+toType+'|'+toLevel+'|'+toName+')&#13;') : ('<span style='+design.grey_button+'>Review Spell</span>'))
+					+  ' or '+(fromName && toName ? ('[Convert '+fromName+' to '+toName+'](!cmd --button '+BT.CONVSPELL+'|'+castType+'|'+fromLevel+'|'+fromName+'|'+toType+'|'+toLevel+'|'+toName+')') : ('<span style='+design.grey_button+'>Convert Spell</span>'))
 					+  '}}{{Section7=[Return to TokenEdit menu](!cmd --abilities)}}';
 			
 			sendFeedback( content );
@@ -2893,9 +3353,9 @@ var CommandMaster = (function() {
 	/*
 	 * Make a simple message confirming a canceled action
 	 */
-	 
-	var makeMsg = function(title,msg) {
-		var content = '&{template:'+fields.defaultTemplate+'}{{name='+title+'}}'
+
+	const makeMsg = function(title,msg) {
+		const content = '&{template:'+fields.messageTemplate+'}{{name='+title+'}}'
 					+ '{{desc='+msg+'}}';
 	   sendFeedback(content,flags.feedbackName,flags.feedbackImg);
 	   return;
@@ -2905,11 +3365,10 @@ var CommandMaster = (function() {
 	 * Display a menu of actions to manage token bars
 	 */
 	 
-	var makeMngTokenBarsMenu = function( args ) {
+	const makeMngTokenBarsMenu = function( args ) {
 		
-		var menuType = args[1];
-	 
-		var content = '&{template:'+fields.defaultTemplate+'}{{name=Manage Token Bars}}'
+		const menuType = args[1],
+			  content = '&{template:'+fields.menuTemplate+'}{{name=Manage Token Bars}}'
 					+ '{{Section=Use the following buttons to manage the mapping and values represented by token bars}}'
 					+ '{{Section1=Current default mappings are:\n'
 					+ '<span style="color:green">bar1 (green)</span> = '+state.RPGMaster.tokenFields[0]+'\n'
@@ -2929,9 +3388,9 @@ var CommandMaster = (function() {
 	 * Display a dialogue showing current token bar settings
 	 */
 	 
-	 var makeTokenBarDisplay = function(tokenID,abMenu) {
+	const makeTokenBarDisplay = function(tokenID,abMenu) {
 	 
-		var content = '&{template:'+fields.defaultTemplate+'}{{name=Default Token Bars}}{{desc=The following fields have been set as the default fields for the token bars. '
+		const content = '&{template:'+fields.menuTemplate+'}{{name=Default Token Bars}}{{desc=The following fields have been set as the default fields for the token bars. '
 					+ 'These will be set when using the [Set Token Bars] button, and for *Drag & Drop* creatures. Note that previously vacant bars have been set to recommended '
 					+ 'values: in order for RPGMaster spell efects to work best (especially for spells vs. creature mobs) , default token bars should include **Thac0_base, AC & HP**.}}'
 					+ '{{desc1=<span style="color:green">bar1 (green)</span> = '+state.RPGMaster.tokenFields[0]+'\n'
@@ -2943,6 +3402,41 @@ var CommandMaster = (function() {
 		sendFeedback( content );
 	 };
 
+	/*
+	 * Display a dialog to manage adding treasure to a 
+	 * character sheet using the standard GM treasure tables.
+	 */
+	
+	const makeAddTreasure = function( tokenID, charCS, retMenu, addedTreasure, senderId ) {
+		
+		if (!charCS) {
+			sendError( 'Selected token does not represent a character sheet');
+			return;
+		};
+		
+		const dispTreasure = addedTreasure.split('%%').map(t => '{{'+t+'}}').join('');
+		
+		const creatureName = (attrLookup( charCS, fields.Race) || 'creature'),
+			  treasure = (creatureName !== 'creature') ? resolveData( creatureName, fields.RaceDB, reRaceData, charCS, {cattr: reClassSpecs.cattr} ).attrs.treasure : '',
+			  tresMatch = treasure.toUpperCase().match(/^([\.\w]*)(?:\(([\.\w]+)\))?\s*$/) || ['','',''],
+			  tresTypes = tresMatch[1] || 'None',
+			  lairTypes = tresMatch[2] || '',
+			  dispTres = tresTypes & tresTypes !== 'None' ? tresTypes.replace(/([\d\.]*)([A-Za-z])/g,(m,p1,p2) => ((p1.length ? p1+'x' : '')+p2+',')).split(',').filter(t=>!!t).join(', ') : tresTypes,
+			  dispLair = lairTypes ? lairTypes.replace(/([\d\.]*)([A-Za-z])/g,(m,p1,p2) => ((p1.length ? p1+'x' : '')+p2+',')).split(',').filter(t=>!!t).join(', ') : lairTypes;
+			  
+		const content = '&{template:'+fields.menuTemplate+'}{{name=Add Treasure by Tables}}'
+					  + '{{Section=Use the buttons below to add treasure to the '+creatureName+' represented by the selected token,'
+					  + ' using the standard random treasure Table 84 given in the Dungeon Master\'s Guide. Lair types normally are added to a container in the lair}}'
+					  + '{{Section1=**'+creatureName+'** has treasure types:\nIndividual: '+dispTres+(lairTypes ? ('\nIn lair: '+dispLair) : '')+'}}'
+					  + '{{Section2=<table><tr><td>[Add Treasure\nType A-Z](!cmd --addTreasure '+tokenID+'|&#63;{Add which treasure type &#40;table 84&#41;?|A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z}'
+					  + '|&#63;{Multiplier?|1|2|3|4|5|6|7|8|9|10|20|30|40|50|100}|'+retMenu+'|'+addedTreasure+')</td>'
+					  + '<td>'+(tresMatch[1]?('[Add types\n'+dispTres+']'):('[Add Many Types]'))+'(!cmd --addTreasure '+tokenID+'|'+(tresMatch[1]||'&#63;{Type list of treasure types e.g. 5J1M2P}')+'|1|'+retMenu+'|'+addedTreasure+')</td>'
+					  + '<td>'+(lairTypes?('[Add Lair\n'+dispLair+'](!cmd --addTreasure '+tokenID+'|'+lairTypes+'|1|'+retMenu+'|'+addedTreasure+')'):'')+'</td></tr></table>}}'
+					  + dispTreasure
+					  + (retMenu ? ('{{desc1=[Return to Main Menu](!magic --gm-edit-mi '+tokenID+')}}') : '');
+					  
+		sendFeedback(content);
+	};
 
 // --------------------------------------------------------------- Button press Handlers ----------------------------------------------
 
@@ -2950,18 +3444,18 @@ var CommandMaster = (function() {
 	 * Handle reviewing a spell conversion
 	 */
 	 
-	var handleConvSpellReview = function( args ) {
+	const handleConvSpellReview = function( args ) {
 		
-		var spellType = args[4] || '',
-			spell = args[6] || '',
-			dB = (spellType === 'mu' ? fields.MU_SpellsDB : (spellType === 'pr' ? fields.PR_SpellsDB : fields.PowersDB)),
-			def = abilityLookup( dB, spell );
+		const spellType = args[4] || '',
+			  spell = args[6] || '',
+			  dB = (spellType === 'mu' ? fields.MU_SpellsDB : (spellType === 'pr' ? fields.PR_SpellsDB : fields.PowersDB)),
+			  def = abilityLookup( dB, spell );
 			
 		if (!!def.obj) {
 			args[0] = BT.SPELLCONV_MENU;
-			let content = def.obj[1].body
-						+ '&#13;&#47;w gm &{template:'+fields.defaultTemplate+'}{{name=Spell convertion menu}}'
-						+  '{{desc=[Return to Spell Conversion Menu](!cmd --button '+args.join('|')+')}}';
+			const content = def.obj[1].body
+						  + '&#13;&#47;w gm &{template:'+fields.messageTemplate+'}{{name=Spell convertion menu}}'
+						  +  '{{desc=[Return to Spell Conversion Menu](!cmd --button '+args.join('|')+')}}';
 			sendFeedback( content );
 		};
 	};
@@ -2970,15 +3464,15 @@ var CommandMaster = (function() {
 	 * Handle reviewing an item of equipment conversion
 	 */
 	 
-	var handleConvItemReview = function( args ) {
+	const handleConvItemReview = function( args ) {
 		
-		var item = args[2] || '',
-			def = getAbility( fields.MagicItemDB, item, null, false, true );  // rootDB, name, charCS, silent, isGM, trueName
+		const item = args[2] || '',
+			  def = getAbility( fields.MagicItemDB, item, null, false, true );  // rootDB, name, charCS, silent, isGM, trueName
 			
 		if (!!def.obj) {
 			args[0] = BT.ITEMCONV_MENU;
-			let content = def.obj[1].body
-						+ '{{desc9=[Return to Item Conversion Menu](!cmd --button '+args.join('|')+')}}';
+			const content = def.obj[1].body
+						  + '{{desc9=[Return to Item Conversion Menu](!cmd --button '+args.join('|')+')}}';
 			sendFeedback( content );
 		};
 	};
@@ -2990,13 +3484,13 @@ var CommandMaster = (function() {
 	async function handleAddSpell( args, selected, senderId ) {
 		
 		try {
-			var cmd = args[0].toUpperCase(),
-				level = parseInt(args[1]) || 1,
-				spell = args[2],
-				isMU = cmd.includes('MU'),
-				isPR = cmd.includes('PR'),
-				isPower = cmd.includes('POWER'),
-				charCS, listAttr, spellList, msg;
+			const cmd = args[0].toUpperCase(),
+				  level = parseInt(args[1]) || 1,
+				  spell = args[2],
+				  isMU = cmd.includes('MU'),
+				  isPower = cmd.includes('POWER');
+				  
+			let	charCS, listAttr, spellList, msg;
 				
 			if (isPower) {
 				msg = 'Added '+spell+' to Powers';
@@ -3011,7 +3505,7 @@ var CommandMaster = (function() {
 			_.each( selected, e => {
 				charCS = getCharacter(e._id);
 				spellList = attrLookup( charCS, listAttr ) || '';
-				spellList += (spellList ? '|' : '') + spell;
+				spellList += (spellList ? '|' : '') + spell.hyphened();
 				spellList = spellList.split('|').sort().join('|');
 				setAttr( charCS, listAttr, spellList );
 			});
@@ -3028,18 +3522,16 @@ var CommandMaster = (function() {
 	 * a spellbook
 	 */
 	 
-	var handleReviewSpell = function( args ) {
+	const handleReviewSpell = function( args ) {
 		
-		var cmd = args[0].toUpperCase(),
-			isMU = cmd.includes('MU'),
-			isPR = cmd.includes('PR'),
-			isPower = cmd.includes('POWER'),
-			cmdStr,content;
+		const cmd = args[0].toUpperCase(),
+			  isMU = cmd.includes('MU'),
+			  isPower = cmd.includes('POWER');
 
 		args[0] = isPower ? 'POWERS' : (isMU ? 'MUSPELLS' : 'PRSPELLS');
-		cmdStr = args.join('|');
-		content = '&{template:'+fields.defaultTemplate+'}{{name=Return to Menu}}'
-				+ '{{desc=[Return to Menu](!cmd --add-spells '+cmdStr+') or do something else}}';
+		const cmdStr = args.join('|'),
+			  content = '&{template:'+fields.messageTemplate+'}{{name=Return to Menu}}'
+					  + '{{desc=[Return to Menu](!cmd --add-spells '+cmdStr+') or do something else}}';
 		sendFeedback(content,flags.feedbackName,flags.feedbackImg);
 	}
 	
@@ -3048,7 +3540,7 @@ var CommandMaster = (function() {
 	 * known spells, using the lists pf Spheres known in
 	 * the Class Database
 	 */
-	 
+
 	async function handleAddAllPRspells( args, selected, senderId ) {
 		
 		try {
@@ -3056,7 +3548,7 @@ var CommandMaster = (function() {
 				charCS, specs, classes,
 				priestClass, classData,
 				majorSpheres, minorSpheres,
-				sphere, spell;
+				sphere, spell, spellType, spellData, spellName;
 			
 			_.each( selected, t => {
 				spellBook = [];
@@ -3068,29 +3560,30 @@ var CommandMaster = (function() {
 				for (const c of classes) {
 					classData = c.obj[1].body;
 					classData = (classData.match(/}}\s*ClassData\s*=(.*?){{/im) || ['',''])[1];
-					classData = classData ? [...('['+classData+']').matchAll(/\[[\s\w\-\+\,\:\/\|]+?\]/g)] : [];
+					classData = classData ? [...('['+classData+']').matchAll(/\[[^\]]+?\]/g)] : [];
 					for (const d of classData) {
-						let data = parseData( d[0], reClassSpecs ),
-							spellType = data.spellLevels ? data.spellLevels.split('|')[3] : '';
-						if (!data.cl || !data.cl.length) {
+						spellData = parseData( d[0], reClassSpecs );
+						spellType = spellData.spellLevels ? spellData.spellLevels.split('|')[3] : '';
+						if (!spellData.cl || !spellData.cl.length) {
 							if ((c.base == 'priest' && spellType != 'MU') || spellType == 'PR') {
-								majorSpheres.push(data.sps.dbName());
-								minorSpheres.push(data.spm.dbName());
+								majorSpheres.push(spellData.sps.dbName());
+								minorSpheres.push(spellData.spm.dbName());
 								for (let s=1; s<spellLevels.pr.length; s++) {
-									if (data['xspell'+s] && data['xspell'+s].length) {
+									if (spellData['xspell'+s] && spellData['xspell'+s].length) {
 										if (_.isUndefined(extraSpells[s])) extraSpells[s]=[];
-										extraSpells[s].push(data['xspell'+s]);
+										extraSpells[s].push(spellData['xspell'+s]);
 									}
 								}
 							}
 						}
 					}
 				}
-				majorSpheres = _.uniq(majorSpheres.join('|').split('|').sort(),true);
-				minorSpheres = _.uniq(minorSpheres.join('|').split('|').sort(),true);
-
+				majorSpheres = _.uniq(majorSpheres.join('|').split('|').sort(),true).filter(s=>!!s);
+				minorSpheres = _.uniq(minorSpheres.join('|').split('|').sort(),true).filter(s=>!!s);
+				
 				_.each( DBindex.pr_spells_db, spellRef => {
-					let spellData, spellName;
+					spellData = undefined;
+					spellName = '';
 					if (spellRef[0].length) {
 						spell = getObj('ability',spellRef[0]);
 						if (spell) {
@@ -3105,7 +3598,7 @@ var CommandMaster = (function() {
 						spellData = (spellData.match(/}}\s*SpellData\s*=(.*?){{/im) || ['',''])[1];
 						spellData = parseData( spellData, reSpellSpecs, false );
 						sphere = (spellData.sph+'|any').dbName().split('|');
-						if (_.some( sphere, s => (majorSpheres.includes(s) || (spellData.level < 4 && minorSpheres.includes(s))))) {
+						if (_.some( sphere, s => (majorSpheres.some(sph => s.startsWith(sph)) || (spellData.level < 4 && minorSpheres.some(sph => s.startsWith(sph)))))) {
 							if (_.isUndefined(spellBook[spellData.level])) spellBook[spellData.level] = [];
 							if (!spellBook[spellData.level].includes(spellName)) {
 								spellBook[spellData.level].push(spellName);
@@ -3123,7 +3616,7 @@ var CommandMaster = (function() {
 				for (const l in spellLevels.pr) {
 					if (l != 0) setAttr( charCS, [fields.Spellbook[0]+spellLevels.pr[l].book,fields.Spellbook[1]], (spellBook[l] || ['']).sort().join('|') );
 				}
-				sendFeedback( '&{template:'+fields.defaultTemplate+'}{{name='+charCS.get('name')+'\'s priest spells have been set at all levels}}'
+				sendFeedback( '&{template:'+fields.menuTemplate+'}{{name='+charCS.get('name')+'\'s priest spells have been set at all levels}}'
 							+ '{{Major Spheres=*'+majorSpheres.join(', ')+'*}}{{Minor Spheres=*'+minorSpheres.join(', ')+'*}}',flags.feedbackName,flags.feedbackImg);
 			});
 			args[2] = '';
@@ -3132,208 +3625,401 @@ var CommandMaster = (function() {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
 		}
 	};
-	
+
 	/*
 	 * Handle adding all standard powers of a particular class 
 	 * to a Character Sheet
 	 */
-	 
-	var handleAddAllPowers = function( args, type, selected, senderId, silent=false ) {
+ 
+	async function handleAddAllPowers( args, type, selected, senderId, silent=false ) {
 		
 		if (!['MU','PR','PW','AB'].includes(type = type.toUpperCase()))
 			{sendError('Invalid type specified when adding powers',msg_orig[senderId]);return;}
 			
-//		silent = silent || (type === 'AB');
-		
-		var tokenID, tokenObj, charCS, powers=[], content,
-			classes, race, raceObj, spellSet, parsedData, parsedAttr, raceData,
-			racePowers = [], abAction = [];
+		var tokenID, tokenObj, charCS, content, found = false,
+			race, raceObj, dataObj, parsedData, roller,
+			lock, oldLock, lockObj, trap, oldTrap, trapObj,
+			abObj, specs, rootDB, powerList, foundThese,
+			racePowers = [], abAction = [], powers = [[],[]],
+			spellType = type.toLowerCase(),
+			typeText = {AB:'Actions',PW:'Powers',MU:'Wizard Spells',PR:'Priest Spells'};
+			
+		const getClassPowers = function( charCS, senderId, powers, type ) { 
+			const classes = classObjects(charCS,senderId);
+			let	p, power, level;
+			for (const c of classes) {
+				if (c.dB[0] !== fields.ClassDB[0]) continue;
+				for (const d of c.rawData) {
+					power = parseData( d[0], reSpellSpecs );
+					if (power.spell.toUpperCase() === type) {
+						level = (type === 'PW') ? 1 : (parseInt(power.level) || 1);
+						if (!powers[level]) powers[level] = [];
+						powers[level].push(power.name);
+					}
+				};
+				p = powers;
+				if (!silent && powers.length) content += '{{'+c.obj[1].name.dispName()+'='+(_.flatten(p).join(', ') || 'None')+'}}';
+			};
+			return powers;
+		};
 
-		var getRacePowers = function( racePowers, powers, actions, type, raceData, specs ) {
+		const getRacePowers = function( racePowers, powers, actions, type, raceData, specs ) {
+			let power, level;
 			for (const d of raceData) {
-				let power = parseData( d[0], specs );
+				power = parseData( d[0], specs );
 				if (power.spell.toUpperCase() === type) {
+					level = (type === 'PW') ? 1 : (parseInt(power.level) || 1);
 					racePowers.push(power.name);
-					powers.push(power.name);
+					if (!powers[level]) powers[level] = [];
+					powers[level].push(power.name);
 					actions.push(power.action == '1');
+					if (type === 'AB' && abilityLookup( fields.AbilitiesDB, 'GM-Roll-'+power.name, charCS, true )) {
+						powers[1].push('GM-Roll-'+power.name);
+						actions.push(power.action == '1');
+					};
 				}
 			};
 			return [racePowers,powers,actions];
 		};
-
-		_.each( selected, t => {
+		
+		const setPowersOrSpells = function(rootDB,charCS,powers,level,type,senderId) {
+						
+			return new Promise(resolve => {
+				try {
+					const randomString = ( m, val, term ) => ('random|'.repeat(evalAttr(val,charCS))+term);
+					let spells = powers[level].join('|').toLowerCase().replace(/random:([-\+\*\/\=\^vfcd\d\.;\(\)]+)([\s\|,\]]?)/i,randomString).split('|');
+					if (spells.includes('random')) {
+						const listType = type === 'pw' ? 'power' : (type === 'mu' ? 'muspelll'+level : 'prspelll'+level),
+							  spellList = _.uniq(getMagicList( rootDB, spTypeLists, listType, senderId ).toLowerCase().split(/\,|\|/));
+						spells = spells.map( s => (s !== 'random' ? s : (!spellList.length ? '' : spellList[randomInteger(spellList.length)])) ).filter(s=>!!s).sort();
+					};
+					spells = _.uniq(spells.sort(),true).map(s => s.dispName());
+					powers[level] = spells;
+					if (spells.join('').length) setAttr( charCS, [fields.Spellbook[0]+spellLevels[(type)][level].book, fields.Spellbook[1] ], (spells.join('|').hyphened() || '') );
+					return powers;
+				} catch (e) {
+					log('CommandMaster setPowersOrSpells: JavaScript '+e.name+': '+e.message+' while processing sheet '+charCS.get('name'));
+					sendDebug('CommandMaster setPowersOrSpells: JavaScript '+e.name+': '+e.message+' while processing sheet '+charCS.get('name'));
+					sendCatchError('CommandMaster',msg_orig[senderId],e);
+				} finally {
+					setTimeout(() => {
+						resolve(powers);
+					}, 20);
+				}
+			});
+		};
+		
+		for (const t of selected) {
 			tokenID = t._id;
 			charCS = getCharacter(tokenID);
 			if (!charCS) {sendError('No or invalid token selected when adding powers',msg_orig[senderId]);return;}
 
 			tokenObj = getObj('graphic',tokenID);
-			powers = [];
 
-			if (!silent) content = '&{template:'+fields.defaultTemplate+'}{{name='+charCS.get('name')+'\'s Powers}}'
-								 + '{{='+charCS.get('name')+' has been granted the following powers (if any)}}';
+			if (!silent) content = '&{template:'+fields.menuTemplate+'}{{name='+charCS.get('name')+'\'s '+typeText[type]+'}}'
+								 + '{{Section1='+charCS.get('name')+' has been granted the following '+typeText[type]+' (if any)}}';
 		
-			classes = classObjects(charCS,senderId);	
-
-			for (const c of classes) {
-				if (c.obj && c.dB.dbName().startsWith(fields.ClassDB.dbName())) {
-					let className = c.obj[1].name;
-					spellSet = addMIspells( charCS, c.obj[1] );
-					if (spellSet[type][0].length) {
-						powers.push(spellSet[type][0].join('|'));
-					}
-					if (!silent) content += '{{'+className+'='+(spellSet[type][0].join('|').replace(/\|/g,', ') || 'None')+'}}';
-				}
-			}
-			
+			powers = (type !== 'AB') ? getClassPowers( charCS, senderId, powers, type ) : powers;
 			race = attrLookup( charCS, fields.Race ) || 'human';
-			[parsedData,parsedAttr,raceData] = resolveData( race, fields.RaceDB, /}}\s*RaceData\s*=(.*?){{/im );
-			[racePowers,powers,abAction] = getRacePowers( racePowers, powers, abAction, type, raceData, reSpellSpecs );
-			for (const d of raceData) {
-				let power = parseData( d[0], reSpellSpecs );
-				if (power.spell.toUpperCase() === type) {
-					racePowers.push(power.name);
-					powers.push(power.name);
-					abAction.push(power.action == '1');
-				}
-			};
+			dataObj = resolveData( race, fields.RaceDB, /}}\s*RaceData\s*=(.*?){{/im );
+			parsedData = dataObj.parsed;
+			[racePowers,powers,abAction] = getRacePowers( racePowers, powers, abAction, type, dataObj.raw, reSpellSpecs );
 			
-			if (type === 'PW') {
-				setAttr( charCS, [fields.Spellbook[0]+spellLevels.pw[1].book,fields.Spellbook[1]], _.uniq(powers.join('|').split('|')).join('|') );
-			} else if (type === 'AB') {
-				let roller = '',   // state.MagicMaster.gmRolls ? 'GM-Roll-' : '',
-					lock = attrLookup( charCS, fields.Container_lock ) || parsedData.lock,
-					oldLock = attrLookup( charCS, fields.Old_lock ) || lock;
+			if (type === 'AB') {
+				roller = '';
+				lock = attrLookup( charCS, fields.Container_lock ) || parsedData.lock;
+				oldLock = attrLookup( charCS, fields.Old_lock ) || '';
 				if (lock) {
-					let lockObj = abilityLookup( fields.AbilitiesDB, roller+lock, charCS, true );
-					if (!lockObj.obj) {
-						lockObj = abilityLookup( fields.AbilitiesDB, lock, charCS );
-						roller = '';
-					};
+					lockObj = abilityLookup( fields.AbilitiesDB, lock, charCS );
 					if (lockObj.obj) {
-						[parsedData,parsedAttr,raceData] = resolveData( roller+lock, fields.AbilitiesDB, /abilitydata=([^\{]*)/im );
+						dataObj = resolveData( lock, fields.AbilitiesDB, /abilitydata=([^\{]*)/im );
+						parsedData = dataObj.parsed;
 						racePowers.push(lock);
-						powers.push(lock);
+						powers[1].push(lock);
 						abAction.push(parsedData.action == '1');
 						setImgs(tokenObj,charCS,parsedData,(lock !== oldLock));
 						setVars(charCS,parsedData,'lvar',fields.Lock_varPrefix[0],fields.Lock_vars,(lock !== oldLock));
-						[racePowers,powers,abAction] = getRacePowers( racePowers, powers, abAction, type, raceData, reSpellSpecs );
+						[racePowers,powers,abAction] = getRacePowers( racePowers, powers, abAction, type, dataObj.raw, reSpellSpecs );
 					};
 				};
 						
-				let trap = attrLookup( charCS, fields.Container_trap ) || parsedData.trap,
-					oldTrap = attrLookup( charCS, fields.Old_trap ) || trap;
-				roller = '';   // state.MagicMaster.gmRolls ? 'GM-Roll-' : '';
+				trap = attrLookup( charCS, fields.Container_trap ) || parsedData.trap;
+				oldTrap = attrLookup( charCS, fields.Old_trap ) || '';
+				roller = '';
 				if (trap) {
-					let trapObj = abilityLookup( fields.AbilitiesDB, roller+trap, charCS, true );
-					if (!trapObj.obj) {
-						trapObj = abilityLookup( fields.AbilitiesDB, trap, charCS );
-						roller = '';
-					};
+					trapObj = abilityLookup( fields.AbilitiesDB, trap, charCS );
 					if (trapObj.obj) {
-						[parsedData,parsedAttr,raceData] = resolveData( roller+trap, fields.AbilitiesDB, /abilitydata=([^\{]*)/im );
+						dataObj = resolveData( roller+trap, fields.AbilitiesDB, /abilitydata=([^\{]*)/im );
+						parsedData = dataObj.parsed;
 						racePowers.push(trap);
-						powers.push(trap);
+						powers[1].push(trap);
 						abAction.push(parsedData.action == '1');
 						setImgs(tokenObj,charCS,parsedData,(trap !== oldTrap));
 						setVars(charCS,parsedData,'tvar',fields.Trap_varPrefix[0],fields.Trap_vars,(trap !== oldTrap));
 						setAttr(charCS,fields.Trap_magical,(1+parseInt(parsedData.magical)));
-						[racePowers,powers,abAction] = getRacePowers( racePowers, powers, abAction, type, raceData, reSpellSpecs );
+						[racePowers,powers,abAction] = getRacePowers( racePowers, powers, abAction, type, dataObj.raw, reSpellSpecs );
 					} else {
 						log('handleAddAllPowers: not found trap "'+trap+'"');
 					}
 				};
-			
-				_.each (_.uniq(powers.join('|').split('|').filter(ab=>!!ab)),(ab,i) => {
-					let abObj = abilityLookup( fields.AbilitiesDB, ab, null, true, false );
-					if (!abObj.obj) {sendError('Specified ability macro "'+ab+'" does not exist in the databases',msg_orig[senderId]);return;}
-					let specs = abObj.specs();
-					if (!specs || !specs[0][4]) {sendError('Specified ability macro "'+ab+'" has an incorrectly formatted database entry',msg_orig[senderId]);return;}
-					
-					setAbility( charCS, specs[0][4], abObj.obj[1].body.replace(/\^\^chest\^\^/img,charCS.get('name'))
-																	  .replace(/\^\^chestid\^\^/img,charCS.id),
-													 abAction[i] );
+				
+				_.each (powers[1].join('|').split('|'),(ab,i) => {
+					if (!!ab) {
+						abObj = abilityLookup( fields.AbilitiesDB, ab, null, true, false );
+						if (!abObj.obj) {
+							if (!ab.includes('GM-Roll-')) sendError('Specified ability macro "'+ab+'" does not exist in the databases',msg_orig[senderId]);
+							return;
+						};
+						specs = abObj.specs();
+						if (!specs || !specs[0][4]) {sendError('Specified ability macro "'+ab+'" has an incorrectly formatted database entry',msg_orig[senderId]);return;}
+						
+						setAbility( charCS, specs[0][4], abObj.obj[1].body.replace(/\^\^chest\^\^/img,charCS.get('name'))
+																		  .replace(/\^\^chestid\^\^/img,charCS.id)
+																		  .replace(/\^\^gmid\^\^/img,senderId),
+														 abAction[i] );
+					};
 				});
+			} else {
+				if (spellType !== 'pr') _.each( spellLevels[spellType], s => setAttr( charCS, [fields.Spellbook[0]+s.book, fields.Spellbook[1] ], '' ) );
+				rootDB = spellType === 'pw' ? fields.PowersDB : (spellType === 'mu' ? fields.MU_SpellsDB : fields.PR_SpellsDB);
+				for (let k=0; k < powers.length; k++) {
+					if (k < spellLevels[spellType].length && !_.isUndefined(powers[k]) && powers[k].length) {
+						powers = await setPowersOrSpells(rootDB,charCS,powers,k,spellType,senderId);
+					};
+				};
 			};
+			
+			powerList = _.uniq(powers.flat().join('|').split('|').filter(ab=>!!ab));
+			foundThese = !!powerList.length;
+			found = found || foundThese;
 
-			if (!silent && powers.length) {
-				content += '{{'+race+'='+(_.uniq(racePowers.join('|').split('|')).join(', ') || 'None')+'}}';
+			if (!silent && foundThese) {
+				content += '{{'+race+'='+(_.uniq(type !== 'AB' ? powerList : (racePowers.join('|').split('|').filter(p=>!!p))).join(', ') || 'None')+'}}';
 				sendFeedback( content,flags.feedbackName,flags.feedbackImg );
 			}
-		});
+		};
 		if (args[0] === BT.ALL_POWERS) {
 			args[2] = '';
 			makeSpellsMenu( args, selected, senderId, ('All Class & Race powers added') );
 		}
-		return !!powers.length;
-	}
+		return found;
+	};
+
+	/*
+	 * equip an item to the specified charater sheet
+	 */
 	
+	const equipWeap = function( charCS, senderId, Items, weap, token, hand='item', costs='' ) {		// senderId
+		const hands = {prime:[0,BT.CS_RIGHT],offhand:[1,BT.CS_LEFT],both:[2,BT.CS_BOTH]},
+			  mi_db = fields.MagicItemDB.toLowerCase().replace(/-/g,'_'),
+			  reLooksLike = /Looks\s?Like=/im,
+			  reNotAttkData = /}}[\s\w\-]*?(?<!tohit|dmg|ammo|range)data\s*?=(.+?){{/im,
+			  reDataSpec = {trueName:reSpellSpecs.trueName,cost:reSpellSpecs.cost,hide:reSpellSpecs.hide,reveal:reSpellSpecs.reveal};
+
+		let   otherHand = parseInt(hand) || 3,
+			  queries = [],
+			  badTypes = [],
+			  matchList = [],
+			  listType = '',
+			  wType='unharged',
+			  randomString = ( m, p, val, term ) => (('random'+p+'|').repeat(parseInt(evalAttr(val,charCS)))+term),
+			  nameList = '',
+			  wObj, wParsed, wData, wClasses, obj, objIndex, typeList, found,
+			  itemList, itemName, index, table, qty, qtyVal,
+			  values, trueName, hide, rev, firstIndex, p, cmd,
+			  isStackable;
+
+		const itemClasses = function(body) {
+			let objType = [],
+				specs = body.match(/}}\s*?specs\s*?=(.*?){{/im);
+			if (!!specs && specs.length) {
+				specs = specs ? [...('['+specs[0]+']').matchAll(/\[\s*\w[-\+\s\w\|]*?\s*,\s*(\w[-\s\w\|]*?\w)\s*,\s*[\s\w\|]*?\w\s*,\s*(\w[-\+\s\w\|]*?\w)\s*(?:,\s*\w[-\+\s\w\|]*?\w\s*)?\]/g)] : [];
+				for (let i=0; i < specs.length; i++) {
+					objType.push(specs[i][1]);
+					objType.push(specs[i][2]);
+				}
+			};
+			return _.uniq(objType.join('|').dbName().split('|'));
+		};
+
+		if (_.isUndefined(weap) || !weap.length) return Items;
+		
+		weap = weap.replace(/random([^:]*?):([-\+\*\/\=\^vfcd\d\.;\(\)]*)([\s\|,\]]?)/ig,randomString);
+		
+		weap = weap.split('|')
+				   .map((n,i) => {
+					   return {name:n.match(/^\w[\w\d\+\-\s]+/),
+							   type:(n.match(/[^:]\s*\((\w[\w\d\+\-\s\/]+?)\)/)||['',''])[1].dbName(),
+							   prof:(n.match(/\<\s*([\w\-]+)/) || ['',''])[1],
+							   cost:costs[i],
+							   qty:(n.match(/\:\s*([-\+\*\/\=\^vfcd\d\.;\(\)]+)([\s\|,\]]?)/i) || ['',''])[1],
+							   queries:[...('['+n+']').matchAll(/\^\^([\w\d\+-]+)\=(.+?)\^\^/g)], };
+					});
+					
+		_.each(weap, w => {
+			if (!w.name) return;
+			w.name = w.name[0].trim();
+			if (w.name.toLowerCase() === 'money') {
+				spendMoney( charCS, 0-(parseFloat(evalAttr(String(w.qty).trim(),charCS)) || 0));  // negative spend adds coins to creature / container
+				return;
+			} else if (w.name.toLowerCase() === 'random') {
+				if (hand.startsWith('item')) {
+					if (listType !== (w.type || 'All')) {
+						if (_.isUndefined(itemList)) itemList = _.keys(DBindex[mi_db]);
+						matchList = (!w.type) ? itemList : itemList.filter( k => {
+							objIndex = DBindex[mi_db][k];
+							if (!(objIndex && objIndex.length)) return false;
+							typeList = w.type.dbName().split('/'); 
+							found = dbNames[objIndex[2]] && _.some((dbNames[objIndex[2]].db[objIndex[3]].type || '').dbName().split('|'),(t) => typeList.includes(t));
+							if (!found && dbNames[objIndex[2]]) {
+								found = _.some(itemClasses( dbNames[objIndex[2]].db[objIndex[3]].body ),(t) => typeList.includes(t));
+							};
+							if (!found && objIndex[0].length) {
+								obj = getObj('ability',objIndex[0]);
+								if (!obj) return false;
+								found = _.some(itemClasses(obj.get('action')),(t) => typeList.includes(t));
+							};
+							return found;
+						});
+						if (!matchList || !matchList.length) {
+							if (!badTypes.includes(w.type)) {
+								badTypes.push(w.type)
+								sendError('There are no items of type '+w.type+' in the databases');
+							};
+							return;
+						};
+						listType = w.type || 'All';
+					};
+					do {
+						do {
+							itemName = matchList[randomInteger(matchList.length)];
+							wObj = abilityLookup( fields.MagicItemDB, itemName );
+						} while (!wObj.obj || !wObj.obj[1] || !wObj.obj[1].type || /dmitem|format|hide|services/i.test(wObj.obj[1].type));
+						w.name = wObj.obj[1].name;
+						wParsed = resolveData(w.name,fields.MagicItemDB,reNotAttkData,charCS,{qty:reEquipSpecs.qty,query:reSpellSpecs.query}).parsed;
+						w.qty = String(wParsed.qty || 1);
+					} while (!!wParsed.query && wParsed.query.length);
+				} else {
+					sendFeedback('&{template:'+fields.RPGMwarning+'}{{title=Random '+hand+' not valid}}{{desc=Random is only valid to use as an item. Please correct the definition of the creature or NPC.}}');
+					w.name = '-';
+				};
+			} else {
+				wObj = abilityLookup( fields.MagicItemDB, w.name );
+			};
+			if (!wObj.obj) return;
+			wData = resolveData( w.name, wObj.dB, reItemData, charCS, reSpellSpecs ).parsed;
+			typeList = listWeaponTypes( wObj );
+			wClasses = (wObj.specs() || [['','','','','']]).reduce((a,b) => a.concat(b[2].dbName().split('|')), [])
+//			speed = wData.speed || 0;
+			wType = wData.type || 'uncharged';
+			isStackable = stackable.includes(wType.toLowerCase()) || !splitable.includes(wType.toLowerCase());
+			table = getItemTable( wObj.obj[1].type );
+			qty = (String(w.qty).trim() || '1');
+			qtyVal = parseInt(evalAttr(qty,charCS));
+
+			index = isStackable ? Items[table].tableFind( fields[fieldGroups[table].prefix+'name'], w.name ) : undefined;
+			if (!_.isUndefined(index) && isStackable) {
+				qtyVal += parseInt(Items[table].tableLookup( fields[fieldGroups[table].prefix+'qty'] ) | 1);
+			};
+			if (_.isUndefined(index)) index = Items[table].tableFind( fields[fieldGroups[table].prefix+'name'], '-' );
+			if (_.isUndefined(index)) index = Items[table].addTableRow().sortKeys.length - 1;
+
+			trueName = wData.truename || w.name;
+			hide = (wData.hide.length && wData.hide !== 'nohide' && wData.hide !== 'reveal');
+			rev = hide ? (wData.reveal || '') : '';
+			if (_.isUndefined(w.cost) || !w.cost.length) w.cost = wData.cost;
+			firstIndex = index;
+			
+			if (!qtyVal) return;
+			
+			if (!hide && !wClasses.includes('services') && (hide = randomInteger(10) === 1)) {wData.hide = 'hide'; rev = 'use';}
+			if (hide) w.name = wData.hide === 'hide' ? getShownType( wObj, indexTableGroup(Items, table, index) ) : wData.hide;
+			
+			p = Items[table].fieldGroup;
+			values = initValues(p);
+
+			values.valLine(p,'name',w.name)
+				  .valLine(p,'trueName',trueName)
+				  .valLine(p,'speed',wData.speed || 0)
+				  .valLine(p,'trueSpeed',wData.speed || 0)
+				  .valLine(p,'type',wType)
+				  .valLine(p,'trueType',wType)
+				  .valLine(p,'qty',(isStackable ? qtyVal : 1))
+				  .valLine(p,'trueQty',(isStackable ? qtyVal : 1))
+				  .valLine(p,'cost',parseFloat(evalAttr(w.cost)) || 0)
+				  .valLine(p,'reveal',rev);
+			
+			for (let i=0; i<(isStackable ? 1 : Math.min(5,qtyVal)); i++) {
+				Items[table] = Items[table].addTableRow( index, values );
+				if (!!w.queries) w.queries.forEach( q => {
+					return ((!_.isUndefined(q) && q.length > 2) ? setAttr( charCS, [fields.ItemVar[0]+w.name.hyphened()+'+'+index+'-'+q[1],'current'], q[2] ) : q );
+				});
+				index = Items[table].tableFind( fields[fieldGroups[table].prefix+'name'], '-' );
+				if (_.isUndefined(index)) index = Items[table].addTableRow().sortKeys.length - 1;
+			};
+
+			if (!hand.dbName().startsWith('item') && typeList.length) typeList.forEach( t => handleAddProf( ['~'+(w.prof || 'PROFICIENT'), t.weapon, t.weapType], [token], senderId, true ));
+			if (w.name !== '-' && !hand.dbName().startsWith('item')) {
+				if (_.isUndefined(hands[hand])) {
+					hand = otherHand++;
+					cmd = BT.CS_HAND;
+				} else {
+					cmd = hands[hand][1];
+					hand = hands[hand][0];
+				}
+				sendAPI(fields.attackMaster+' --button '+cmd+'|'+charCS.id+'|'+indexTableGroup( Items, table, firstIndex )+'|'+hand+'||silent');
+			}
+			if (w.name !== '-') nameList = nameList + (!!nameList ? ', ' : '') + w.name;
+		});
+		return [Items,nameList];
+	};
+						
 	/*
 	 * Handle adding any default weapons specified for a Class or Race 
 	 * to the character sheet, and equip if instructed to do so
 	 */
-	 
-	var handleAddAllItems = function( tokenID, charCS, senderId, type='wp' ) {
+ 
+	var handleAddAllItems = function( token, charCS, senderId, type='wp', qualifier=[] ) {
 		
 		return new Promise(resolve => {
+			let content = '';
 			try {
-				var weapData = [],
-					tokenID = findObjs({type:'graphic',represents:charCS.id}),
-					content = '';
-				
-				var getWeaps = function( charCS, dB, name, type ) {
-					var parsedData,parsedAttr,rawData,
-						weapons = [];
-					[parsedData,parsedAttr,rawData] = resolveData( name, dB, /}}\s*(?:Class|Race)Data\s*=(.*?){{/im );
+				const getWeaps = function( charCS, dB, weapons, name, type, level=0 ) {
+					const rawData = resolveData( name, dB, /}}\s*(?:Class|Race)Data\s*=(.*?){{/im, null, null, {quals:qualifier} ).raw,
+						  age = parseInt(attrLookup( charCS, fields.AgeVal ));
+					if (!rawData || !rawData[0] || !rawData[0][0]) {
+//						sendError('Class or Race "'+name+'" not found when assigning items to a *Drag & Drop* NPC or Creature');
+						return [weapons,false];
+					};
+					const numWeaps = parseData( rawData[0][0], {numpowers:reClassSpecs.numpowers} ).numpowers,
+						  noOtherWeaps = ((parseInt(numWeaps[0] === '=' ? numWeaps.slice(1) : numWeaps) || 0) < 0);
+					if (noOtherWeaps) weapons = [];
+					let weap;
 					_.each( rawData, d => {
-						let weap = parseData( d[0], reEquipSpecs );
-						if (weap.spell.dbName() == type) {
+						weap = parseData( d[0], reEquipSpecs );
+						if (weap.spell.dbName() == type && (!weap.age || !age || age >= (parseInt(weap.age) || 0)) && (!weap.lv || !level || level >= (parseInt(weap.lv) || 0))) {
+																								   
 							weapons.push(weap);
-						}
+						};
 					});
-					return weapons;
+					return [weapons,noOtherWeaps];
 				};
 				
-				var equipWeap = function( Items, weap, hand='item', speed=5 ) {
-					const hands = {prime:[0,BT.CS_RIGHT],offhand:[1,BT.CS_LEFT],both:[2,BT.CS_BOTH]};
-					let   otherHand = parseInt(hand) || 3;
-					if (_.isUndefined(weap) || !weap.length) return Items;
-					weap = weap.split('|').map(n => n.split(':'));
-					_.each(weap, w => {
-						let wObj = abilityLookup( fields.WeaponDB, w[0] );
-						if (wObj.obj) {
-							speed = wObj.obj[1].ct;
-						}
-						let index = Items.tableFind( fields.Items_name, w[0] );
-						if (_.isUndefined(index)) index = Items.tableFind( fields.Items_name, '-' );
-						if (_.isUndefined(index)) index = Items.addTableRow().sortKeys.length - 1;
-						let values = Items.copyValues();
-						values[fields.Items_name[0]][fields.Items_name[1]] = values[fields.Items_trueName[0]][fields.Items_trueName[1]] = w[0];
-						values[fields.Items_speed[0]][fields.Items_speed[1]] = values[fields.Items_trueSpeed[0]][fields.Items_trueSpeed[1]] = speed;
-						values[fields.Items_qty[0]][fields.Items_qty[1]] = values[fields.Items_trueQty[0]][fields.Items_trueQty[1]] = (parseInt(w[1]) || 1);
-						Items = Items.addTableRow( index, values );
-						if (w[0] !== '-' && hand.dbName() !== 'item') {
-							let cmd;
-							if (_.isUndefined(hands[hand])) {
-								hand = otherHand++;
-								cmd = BT.CS_HAND;
-							} else {
-								cmd = hands[hand][1];
-								hand = hands[hand][0];
-							}
-							sendAPI(fields.attackMaster+' --button '+cmd+'|'+charCS.id+'|'+index+'|'+hand+'||silent');
-						}
-					});
-					return Items;
-				}
-						
 				type = type.dbName();
-				let typeText = type == 'ac' ? 'armour' : (type == 'mi' ? 'items' : 'equipment');
+				const typeText = type == 'ac' ? 'armour' : (type == 'mi' ? 'items' : 'equipment');
+				let	noOtherWeaps = false,
+					weapData = [],
+					names = '';
+					
 				
-				_.each( classObjects( charCS, senderId ), c => weapData = weapData.concat(getWeaps( charCS, fields.ClassDB, c.name, type )) );
-				weapData = weapData.concat(getWeaps( charCS, fields.RaceDB, attrLookup( charCS, fields.Race ), type ));
+				_.each( classObjects( charCS, senderId ), c => {
+					if (!noOtherWeaps) [weapData,noOtherWeaps] = getWeaps( charCS, fields.ClassDB, weapData, c.name, type, c.level );
+				});
+				if (!noOtherWeaps) [weapData,noOtherWeaps] = getWeaps( charCS, fields.RaceDB, weapData, attrLookup( charCS, fields.Race ), type );
+				
 				if (weapData.length) {
 					
-					let Items = getTable( charCS, fieldGroups.MI );
+					let Items = getTableGroup( charCS, fieldGroups.MI );
 					let roll = weapData.reduce((t,w) => t+(parseInt(w.chance) || 1),0);
 					if (roll > 1) {
 						roll = randomInteger(roll);
@@ -3343,31 +4029,33 @@ var CommandMaster = (function() {
 						percent += (parseInt(w.chance) || 1);
 						return roll <= percent;
 					});
-					let InHand = getTable( charCS, fieldGroups.INHAND );
-					for (let r=InHand.table[1]; r < InHand.sortKeys.length; r++) {
-						InHand = InHand.addTableRow( r );
-					}
+					
 					if (weapData.items.length) {
-						Items = equipWeap( Items, weapData.items, 'item', weapData.speed );
-						content += '{{Added to '+typeText+'='+weapData.items.replace(/\|/g,', ')+'}}';
+						[Items,names] = equipWeap( charCS, senderId, Items, weapData.items, token, 'items' );
+						content += '{{Added to '+typeText+'='+names+'}}';
 					}
 					if (type === 'wp') {
+						let InHand = getTable( charCS, fieldGroups.INHAND );
+						for (let r=InHand.table[1]; r < InHand.sortKeys.length; r++) {
+							InHand = InHand.addTableRow( r );
+						}
 						if (weapData.prime.length) {
-							Items = equipWeap( Items, weapData.prime, 'prime', weapData.speed );
-							content += '{{Primary Weapon='+weapData.prime+'}}';
+							[Items,names] = equipWeap( charCS, senderId, Items, weapData.prime, token, 'prime' );
+							content += '{{Primary Weapon='+names+'}}';
 						}
 						if (weapData.offhand.length) {
-							Items = equipWeap( Items, weapData.offhand, 'offhand', weapData.speed );
-							content += '{{Offhand Weapon='+weapData.offhand+'}}';
+							[Items,names] = equipWeap( charCS, senderId, Items, weapData.offhand, token, 'offhand' );
+							content += '{{Offhand Weapon='+names+'}}';
 						}
 						if (weapData.both.length) {
-							Items = equipWeap( Items, weapData.both, 'both', weapData.speed );
-							content += '{{Two Handed Weapon='+weapData.both+'}}';
+							[Items,names] = equipWeap( charCS, senderId, Items, weapData.both, token, 'both' );
+							content += '{{Two Handed Weapon='+names+'}}';
 						}
 						if (weapData.other.length) {
-							Items = equipWeap( Items, weapData.other, weapData.hand, weapData.speed );
-							content += '{{Added to Other hands='+weapData.other.replace(/\|/g,', ')+'}}';
+							[Items,names] = equipWeap( charCS, senderId, Items, weapData.other, token, weapData.hand );
+							content += '{{Added to Other hands='+names+'}}';
 						}
+						handleAddProf( ['~PROFICIENT', 'Innate', 'Innate'], [token], senderId );
 					}
 				}
 			} catch (e) {
@@ -3381,42 +4069,284 @@ var CommandMaster = (function() {
 	};
 	
 	/*
+	 * Restock selected retail outlets
+	 */
+	 
+	async function handleDoRestock( args, selected, senderId ) {
+		
+		try {
+			const tokenID = args[0];
+			let	  charCS = getCharacter(tokenID),
+				  Items;
+			
+			if (!!tokenID && !!charCS) selected = [{_id:tokenID}];
+			
+			for (const t of selected) {
+				charCS = getCharacter(t._id);
+				if (!charCS) {
+					sendError('No token selected, or the token does not represent a character',msg_orig[senderId]);
+					return;
+				};
+				if ((attrLookup( charCS, fields.Gender ) || '').dbName() !== 'creature') {
+					sendResponse( charCS, messages.notRetail );
+					return;
+				};
+				
+				blankItems( charCS );
+				const content = ((await handleAddAllItems( t, charCS, senderId, 'wp' )
+							  + await handleAddAllItems( t, charCS, senderId, 'ac' )
+							  + await handleAddAllItems( t, charCS, senderId, 'mi' )) || '').trim();
+				if (content && content.length) sendFeedback( '&{template:'+fields.menuTemplate+'}{{title=Items restocked to '+charCS.get('name')+'}}' + content );
+				Items = getTableGroup( charCS, fieldGroups.MI );
+				for (const table in Items) {
+					if (table.dbName() === 'coins') continue;
+					Items[table] = await removeBlankLines( Items[table] );
+				};
+			};
+			return;
+		} catch (e) {
+			sendCatchError('CommandMaster',msg_orig[senderId],e);
+		}
+	};
+	
+	/*
+	 * Handle giving a creature or NPC items, money & treasure using 
+	 * the DMG treasure table
+	 */
+	 
+	const handleTreasureTables = function( charCS, token, senderId, treasureTypes='', multiplier=1, msgs='' ) {
+		
+		const reTypeSpecs = {
+			name:		reSpellSpecs.name,
+			copper:		{field:'copper',def:0,re:/[\[,\s]cp:(.*?)[,\s\]]/i},
+			silver:		{field:'silver',def:0,re:/[\[,\s]sp:(.*?)[,\s\]]/i},
+			electrum:	{field:'electrum',def:0,re:/[\[,\s]ep:(.*?)[,\s\]]/i},
+			gold:		{field:'gold',def:0,re:/[\[,\s]gp:(.*?)[,\s\]]/i},
+			platinum:	{field:'platinum',def:0,re:/[\[,\s]pp:(.*?)[,\s\]]/i},
+			gems:		{field:'gems',def:0,re:/[\[,\s]gems:(.*?)[,\s\]]/i},
+			art:		{field:'art',def:0,re:/[\[,\s]art:(.*?)[,\s\]]/i},
+			items:		{field:'items',def:0,re:/[\[,\s]mi:(.*?)[,\s\]]/i},
+			type:		reSpellSpecs.type,
+			chance:		{field:'chance',def:1,re:/[\[,\s]%:\s*(\d+?)[,\s\]]/i},
+			table:		{field:'tab',def:'',re:/[\[,\s]tab:\s*(\w+?)[,\s\]]/i},
+			to:			{field:'to',def:0,re:/[\[,\s]to:(.*?)[,\s\]]/i},
+			up:			{field:'up',def:'',re:/[\[,\s]up:\s*([-\w]+?)[,\s\]]/i},
+			down:		{field:'down',def:'',re:/[\[,\s]down:\s*([-\w]+?)[,\s\]]/i},
+		};
+		
+		const cascade = function( charCS, tableName ) {
+			let rows = [];
+			const tableData = resolveData( tableName, fields.TableDB, reItemData, charCS, reTypeSpecs );
+			if (!tableData || !tableData.raw || !tableData.raw[0] || !tableData.raw[0][0].trim().length) {
+				sendError(`Badly defined treasure table ${tableName}`);
+				return [undefined,undefined];
+			}
+			for (let t of tableData.raw) {
+				rows.push(parseData( t[0], reTypeSpecs ));
+			}
+			rows.shift();
+			let roll = rows.reduce((t,w) => t+(parseInt(w.chance) || 1),0);
+			if (roll > 1) roll = randomInteger(roll);
+			let percent = 0;
+			const row = rows.find(w => {
+				percent += (parseInt(w.chance) || 1);
+				return roll <= percent;
+			});
+			return (!!row.tab && row.tab.length) ? cascade( charCS, `Table-${row.tab}-${row.name}` ) : [row,tableData.parsed];
+		};
+
+		let root, rootTable, typeData, val, item, info, artName, mis,
+			treasure = (getMagicList(fields.MagicItemDB,miTypeLists,'treasure',senderId) || '').split('|'),
+			num = 0,
+			coinsFound = false,
+			itemList = [],
+			costList = [],
+			msgObj = {coins:'',gems:[],art:[],items:[]},
+			coinMsg = {copper:	parseInt(attrLookup(charCS,fields.Money_copper)),
+					   silver:	parseInt(attrLookup(charCS,fields.Money_silver)),
+					   electrum:parseInt(attrLookup(charCS,fields.Money_electrum)),
+					   gold:	parseInt(attrLookup(charCS,fields.Money_gold)),
+					   platinum:parseInt(attrLookup(charCS,fields.Money_platinum))},
+			coinVals= {copper:0.01,silver:0.1,electrum:0.2,gold:1,platinum:5};
+					   
+		for (let i=0; i < treasureTypes.length; i++) {
+			num = parseFloat(treasureTypes.slice(i));
+			if (!isNaN(num)) {
+				multiplier = num;
+				i+=(String(num).length-1);
+				continue;
+			}
+			root = 'Table84-Treasure-Type-'+treasureTypes[i];
+			rootTable = abilityLookup( fields.TableDB, root );
+			if (!rootTable) continue;
+			typeData = resolveData( root, rootTable.dB, reItemData, charCS, reTypeSpecs ).parsed;
+			
+//			Deal with amounts of coins granted as treasure
+
+			for (const coin in coinMsg) {
+				val = parseInt(evalAttr(typeData[coin]) || 0);
+				if (!!val) {
+					coinMsg[coin] += Math.round(val*multiplier);
+					coinsFound = true;
+				};
+			};
+			
+//			Add gems, and use the variation table to adjust randomly
+
+			val = parseInt(evalAttr(typeData.gems) || 0) * multiplier;
+			
+			for (let i=0; i<val; i++) {
+				[item,info] = cascade( charCS, 'Table-85-Gems' );
+				if (_.isUndefined(item)) continue;
+				let [variation,varInfo] = cascade( charCS, 'Table-86-Gem-Variations' );
+				if (_.isUndefined(variation)) continue;
+				if (variation.to != 1 && variation.to != 6) {
+					item.gp = evalAttr(`(${item.gp})*(${variation.gp})`);
+				} else if (variation.to == 1) {
+					do {
+						if (info.up && info.up.toLowerCase().startsWith('table')) {
+							[item,info] = cascade( charCS, info.up );
+							if (_.isUndefined(item)) continue;
+						} else {
+							item.gp = evalAttr(`v(100000,(${item.gp})*(${info.up}))`);
+						};
+					} while (randomInteger(6) === 1);				
+				} else if (variation.to != 0) {
+					do {
+						if (info.down && info.down.toLowerCase().startsWith('table')) {
+							[item,info] = cascade( charCS, info.down );
+							if (_.isUndefined(item)) continue;
+						} else {
+							item.gp = evalAttr(`^(0.1,(${item.gp})*(${info.down}))`);
+						};
+					} while (randomInteger(variation.to) === variation.to);					
+				};
+				itemList.push(item.name);
+				costList.push(item.gp);
+				msgObj.gems.push(item.name);
+			}
+			
+//			Add "art" items (jewelry, rings, necklaces etc)
+			
+			val = parseInt(evalAttr(typeData.art) || 0) * multiplier;
+			for (let i=0; i<val; i++) {
+				[item,info] = cascade( charCS, 'Table-87-Art-Items' );
+				if (_.isUndefined(item)) continue;
+				artName = treasure.filter(t => item.name === (abilityLookup( fields.MagicItemDB, t ).specs() || ['','','','',''])[4]);
+				if (artName && artName.length) {
+					itemFound = ((artName.length === 1) ? artName[0] : artName[randomInteger(artName.length)-1]);
+					itemList.push(itemFound);
+					costList.push(parseFloat(evalAttr(item.gp)) || 10);
+					msgObj.art.push(itemFound);
+				}
+			};
+			
+//			Add "magic items" of the type and quantity specified
+
+			mis = (typeData.items || '').split('|');
+			val = parseInt(evalAttr(mis.shift()) || 0) * multiplier;
+			for (let i=0; i<val; i++) {
+				for (const miType of mis) {
+					switch (miType) {
+					case 'potion': 	[item,info] = cascade( charCS, 'Table-89-Potions+Oils' ); break;
+					case 'scroll': 	[item,info] = cascade( charCS, 'Table-90-Scrolls' ); break;
+					case 'ring':	[item,info] = cascade( charCS, 'Table-91-Rings' ); break;
+					case 'rod':		[item,info] = cascade( charCS, 'Table-92-Rods' ); break;
+					case 'staff':	[item,info] = cascade( charCS, 'Table-93-Staves' ); break;
+					case 'wand':	[item,info] = cascade( charCS, 'Table-94-Wands' ); break;
+					case 'book':
+					case 'tome':	[item,info] = cascade( charCS, 'Table-95-Books+Tomes' ); break;
+					case 'jewel':
+					case 'jewelry':	[item,info] = cascade( charCS, 'Table-96-Jewels+Jewelry' ); break;
+					case 'cloak':
+					case 'robe':	[item,info] = cascade( charCS, 'Table-97-Cloaks+Robes' ); break;
+					case 'boots':
+					case 'gloves':	[item,info] = cascade( charCS, 'Table-98-Boots+Gloves' ); break;
+					case 'girdle':
+					case 'helm':	[item,info] = cascade( charCS, 'Table-99-Girdles+Helms' ); break;
+					case 'bag':
+					case 'bottle':	[item,info] = cascade( charCS, 'Table-100-Bags+Bottles' ); break;
+					case 'dust':
+					case 'stone':	[item,info] = cascade( charCS, 'Table-101-Dusts+Stones' ); break;
+					case 'items':
+					case 'tools':	[item,info] = cascade( charCS, 'Table-102-Items+Tools' ); break;
+					case 'instrument':[item,info] = cascade( charCS, 'Table-103-Musical-Instruments' ); break;
+					case 'wierd':	[item,info] = cascade( charCS, 'Table-104-The-Wierd-Stuff' ); break;
+					case 'armour':
+					case 'armor':
+					case 'shield':	[item,info] = cascade( charCS, 'Table-105-Armour+Shields' ); break;
+					case 'weapon':	[item,info] = cascade( charCS, 'Table-108-Magical-Weapons' ); break;
+					case 'any':
+					default:		[item,info] = cascade( charCS, 'Table-88-Magical-Items' ); break;
+					};
+					if (_.isUndefined(item)) continue;
+					itemList.push(item.name);
+					costList.push(undefined);
+					msgObj.items.push(item.name);
+				};
+			};
+			multiplier = 1;
+		};		
+				
+		if (coinsFound) {
+			let Coins = getTable( charCS, fieldGroups.COINS );
+			for (const coin in coinMsg) {
+				setCoin( Coins, (coin+' coin').dispName().hyphened(), coinMsg[coin], coinMsg[coin] );
+			};
+			Coins.removeBlankLines();
+		};
+		if (itemList.length) {
+			let Items = getTableGroup( charCS, fieldGroups.MI ), names;
+			[Items,names] = equipWeap( charCS, senderId, Items, itemList.join('|'), token, 'items', costList );
+		};
+		msgs = (coinsFound ? ('Coins='+_.map( coinMsg, (v,k) => (v != 0 ? k+' '+v : '')).filter(v => !!v).join(', ')+'%%') : '')
+			 + (msgObj.gems.length ? ('Gems=' + msgObj.gems.join(', ')+'%%') : '')
+			 + (msgObj.art.length ? ('Items=' + msgObj.art.join(', ')+'%%') : '')
+			 + (msgObj.items.length ? ('Magic Items=' + msgObj.items.join(', ')) : '');
+		return msgs;
+	};
+
+	/*
 	 * Handle selecting a new lock or trap for a container
 	 */
 	 
-	var handleChangeLockOrTrap = function( args, senderId ) {
+	async function handleChangeLockOrTrap( args, senderId ) {
 		
-		var cmd = args[0],
-			tokenID = args[1],
-			value = args[2],
-			isLock = cmd !== BT.TRAPTYPE,
-			msg = '',
-			raceData, attrData,
-			charCS = getCharacter(tokenID);
+		const cmd = args[0],
+			  tokenID = args[1],
+			  value = args[2],
+			  silent = (args[3] || '').toLowerCase() === 'silent',
+			  isLock = cmd !== BT.TRAPTYPE,
+			  charCS = getCharacter(tokenID);
+			  
+		let	msg = '',
+			attrData;
 			
 		if (!charCS) {
 			sendError('No token selected, or the selected token does not represent a container',msg_orig[senderId]);
 			return;
 		};
 		
-		var abObj = abilityLookup( fields.AbilitiesDB, value, charCS );
+		if (silent) sendWait(senderId,0,'Cmd handleChangeLockOrTrap');
+		
+		const abObj = abilityLookup( fields.AbilitiesDB, value, charCS );
 		if (!abObj.obj) {
 			msg = 'The '+(isLock ? 'lock' : 'trap')+' '+value+' does not appear in the databases. Please select a different one';
 			sendError(msg);
 		} else {
 			setAttr( charCS, (isLock ? fields.Old_lock : fields.Old_trap), (isLock ? fields.Container_lock : fields.Container_trap));
 			setAttr( charCS, (isLock ? fields.Container_lock : fields.Container_trap), value );
-			[raceData,attrData] = resolveData( value, fields.AbilitiesDB, /}}\s*?abilitydata\s*?=\s*\[(.*?)\],?{{/im );
+			attrData = resolveData( value, fields.AbilitiesDB, /}}\s*?abilitydata\s*?=\s*\[(.*?)\],?{{/im ).attrs;
 			if (attrData.cac) setAttr( charCS, fields.MonsterAC, calcAttr(parseStr(attrData.cac || '10')) );
 			if (attrData.hp) {
 				setAttr( charCS, fields.HP, attrData.hp );
 				setAttr( charCS, fields.MaxHP, attrData.hp );
 			}
 			handleSetTokenBars( [BT.AB_TOKEN_NONE], [{_id:tokenID}], senderId, true );
-			handleAddAllPowers(args, 'AB', [{_id:tokenID}], senderId);
+			await handleAddAllPowers(args, 'AB', [{_id:tokenID}], senderId, silent);
 			parseDesc( charCS, senderId );
 		}
-		makeChangeImagesMenu( [tokenID], senderId, msg );
+		if (!silent) makeChangeImagesMenu( [tokenID], senderId, msg );
 		return;
 	};
 
@@ -3425,122 +4355,287 @@ var CommandMaster = (function() {
 	 * selected character
 	 */
 	 
-	var handleChooseProf = function( args, selected, senderId ) {
+	const handleChooseProf = function( args, selected, senderId ) {
 		
-		var weapon = args[1],
-			weap = abilityLookup( fields.WeaponDB, weapon ),
-			weapProf = '',
-			melee = false,
+		const weapon = args[1],
+			  weap = abilityLookup( fields.WeaponDB, weapon );
+			  
+		let	weapProf = '',
+			mastery = false,
 			weapType = '',
 			weapClass = [];
 			
 		if (weap.obj) {
-			let weaponSpecs = weap.specs();
-//				specs = weap.obj[1].body,
-//				weaponSpecs = specs.match(/}}\s*specs\s*=(.*?){{/im);
-//			weaponSpecs = weaponSpecs ? [...('['+weaponSpecs[0]+']').matchAll(/\[\s*?(\w[\s\|\w\-]*?)\s*?,\s*?(\w[-\s\w\|]*?\w)\s*?,\s*?(\w[\s\w]*?\w)\s*?,\s*?(\w[\s\|\w\-]*?\w)\s*?\]/g)] : [];
+			const weaponSpecs = weap.specs();
 			for (let i=0; i<weaponSpecs.length; i++) {
 				weapProf = weapProf || weaponSpecs[i][1];
-				melee = melee || weaponSpecs[i][2].toLowerCase().includes('melee');
+				mastery = mastery || weaponSpecs[i][2].toLowerCase().includes('melee');
 				weapClass.push( weaponSpecs[i][2] );
 				weapType = weapType || weaponSpecs[i][4];
 			}
 		} else {
-			let style = abilityLookup( fields.StylesDB, weapon );
+			const style = abilityLookup( fields.StylesDB, weapon );
 			if (style.obj) {
-				let styleSpecs = style.specs();
+				const styleSpecs = style.specs();
 				weapProf = weapon;
-				weapClass = ['style'];
 				weapType = styleSpecs[0][4];
+				mastery = resolveData( weapon, fields.StylesDB, reItemData ).raw.length > 2;
 			}
 		}
 		weapClass = weapClass.join('/').replace('|','/');
-		makeProficienciesMenu( ['',weapProf,melee,weapType], selected, senderId, 'Chosen '+weapClass+' proficiency \n**'+weapProf+'**\n of type '+weapType );
+		makeProficienciesMenu( ['',weapProf,mastery,weapType], selected, senderId, 'Chosen '+weapClass+' proficiency \n**'+weapProf+'**\n of type '+weapType );
 	}
 	
 	/*
 	 * Handle adding a weapon proficiency to a character sheet
 	 */
 	 
-	var handleAddProf = function( args, selected, senderId ) {
+	var handleAddProf = function( args, selected, senderId, silent=false ) {
 		
-		var	weapLevel = args[0],
-			weapon = args[1],
-			weapType = args[2],
-			charCS, row;
+		let	weapLevel = (args[0] || '').toUpperCase(),
+			charCS, row, neededSlots, weapSlots,
+			msg = '',
+			levelText = '',
+			curProf = 'NOT-PROF',
+			ProfTable, StyleTable, weapProf, styleObj,
+			isStyle, charName, curSlots, totalSlots, usedSlots,
+			failTrainingReason, specList, specialist, curSpecialist;
+			
+		const weapon = args[1] || '',
+			  weapType = args[2] || '',
+			  tokenID = args[4],
+			  weapText = weapon.dispName(),
+			  isTraining = weapLevel[0] !== '~';
+		
+		const tidyStyles = function( Styles ) {
+			for (let i=0; i < Styles.sortKeys.length; i++) {
+				let style = abilityLookup( fields.StylesDB, Styles.tableLookup( fields.Style_name, i ), charCS, false, false );
+				if (!!style && !!style.obj && (style.obj[1].type || '').dbName() !== 'style') Styles = Styles.addTableRow( i );
+			};
+			return Styles;
+		};
+		const attrValue = (m, p1) => parseInt(attrLookup(charCS,[p1,'current'])) || 0;
+
+		silent = silent || ((args[3] || '') === 'silent');
+		if (!isTraining) weapLevel = weapLevel.slice(1);
+		
+		if (tokenID && tokenID.length) selected = [{_id:tokenID}]
 			
 		_.each( selected, e => {
 			charCS = getCharacter( e._id, true );
 			if (charCS) {
-				let ProfTable = getTable( charCS, fieldGroups.WPROF ),
-					StyleTable = getTable( charCS, fieldGroups.STYLES ),
-					weapProf = ProfTable.copyValues(),
-					styleObj = getAbility( fields.StylesDB, weapon, charCS, true );
-
+				ProfTable = getTable( charCS, fieldGroups.WPROF ),
+				StyleTable = tidyStyles( getTable( charCS, fieldGroups.STYLES ) ),
+				weapProf = ProfTable.copyValues(),
+				styleObj = abilityLookup( fields.StylesDB, weapon, charCS, false, false ),
+				isStyle = (!!styleObj && styleObj.obj && styleObj.obj[1].type.dbName().includes('style')),
+				charName = charCS.get('name'),
+				curSlots = 0;
+					
 				if (_.isUndefined(row = ProfTable.tableFind( fields.WP_name, weapon ))) {
 					if (_.isUndefined(row = ProfTable.tableFind( fields.WP_name, '-' ))) {
 						row = ProfTable.sortKeys.length;
 					}
-				}
-				if (weapLevel == 'NOT-PROF') {
+				} else {
+					curProf = ProfTable.tableLookup( fields.WP_mastery, row ) == '1' ? 'MASTERY' : (ProfTable.tableLookup( fields.WP_specialist, row ) == '1' ? 'SPECIALIST' : (ProfTable.tableLookup( fields.WP_expert, row ) == '1' ? 'PROFICIENT' : 'NOT-PROF'));
+					curSlots = parseInt(ProfTable.tableLookup( fields.WP_slots, row )) || 1;
+				};
+				if (state.attackMaster.weapRules.slots) {
+					totalSlots = classObjects( charCS, senderId, {slots:reClassSpecs.slots} ).reduce((a,c) => (parseInt(a) + parseInt(evalAttr((c.classData.slots.replace(/\^\^level\^\^/ig,c.level).replace(/\^\^(\w+?)\^\^/g,attrValue)),charCS))),0);
+					setAttr( charCS, fields.WeapProfSlots, totalSlots );
+					setAttr( charCS, fields.WeapProfSlotTotal, totalSlots );
+				} else {
+					totalSlots = attrLookup( charCS, fields.WeapProfSlotTotal );
+				};
+				if (weapLevel == 'NOT-PROF' && !isTraining) {
 					ProfTable.addTableRow( row );
-					if (styleObj.obj && !_.isUndefined(row = StyleTable.tableFind( fields.Style_name, weapon ))) {
+					if (isStyle && !_.isUndefined(row = StyleTable.tableFind( fields.Style_name, weapon ))) {
 						StyleTable.addTableRow( row );
 						sendAPI( fields.attackMaster+' --check-styles '+e._id );
 					}
-				} else {
-					weapProf[fields.WP_name[0]][fields.WP_name[1]] = weapon;
-					weapProf[fields.WP_type[0]][fields.WP_type[1]] = weapType;
-					weapProf[fields.WP_expert[0]][fields.WP_expert[1]] = '1';
-					weapProf[fields.WP_specialist[0]][fields.WP_specialist[1]] = (weapLevel.toUpperCase() == 'SPECIALIST' || weapLevel.toUpperCase() == 'MASTERY') ? '1' : '0';
-					weapProf[fields.WP_mastery[0]][fields.WP_mastery[1]] = (weapLevel.toUpperCase() == 'MASTERY') ? '1' : '0';
-					ProfTable.addTableRow( row, weapProf );
-					
-					if (styleObj.obj) {
-						if (_.isUndefined(row = StyleTable.tableFind( fields.Style_name, weapon ))) {
-							if (_.isUndefined(row = StyleTable.tableFind( fields.Style_name, '-' ))) {
-								row = StyleTable.sortKeys.length;
+					countUsedSlots( charCS, ProfTable, attrLookup( charCS, fields.WeapProfSlotTotal ));
+					return;
+				} else if (isTraining) {
+					specList = ProfTable.tableFindAll( fields.WP_specialist, '1' ) || [];
+					curSpecialist = ProfTable.tableLookup( fields.WP_name, specList.find( s => !StyleTable.tableFind( fields.Style_name, ProfTable.tableLookup( fields.WP_name, s )))); 
+					if (state.attackMaster.weapRules.oneSpecialist && !_.isUndefined(curSpecialist) && curSpecialist.dbName() !== weapon.dbName() && ['SPECIALIST','MASTERY'].includes(weapLevel) ) {
+						failTrainingReason = charName + ' is already a specialist in '+curSpecialist+' and is not allowed to be specialist in more than one weapon. Hard luck - no refunds!';
+					};
+					if (!isStyle && !classAllowedItem( charCS, weapon, weapon, weapType, '', 'weaps' )) {
+						failTrainingReason = charName + ' is of a class that cannot use a ' + weapon + ', so I can\'t train you to use it. No refunds!';
+					} else if (isStyle && !classAllowedItem( charCS, weapon, weapon, weapType, '', 'styles' )) {
+						failTrainingReason = charName + ' is of a class that cannot adopt the ' + weapon + ' style of fighting, so I can\'t train you to fight that way. No refunds!';
+					} else {
+						switch (curProf) {
+						case 'NOT-PROF':
+							if (weapLevel !== 'PROFICIENT') {
+								if (isStyle) {
+									failTrainingReason = charName+' has to be proficient in '+weapon+' style in order to train to be specialist, and certain classes may be restricted in which styles they can have. Sorry, no refunds!';
+								} else {
+									msg = charName + ' needs to be Proficient in '+weapText+' first, so that is the level I have trained them to. Sorry, no refunds!';
+									weapLevel = 'PROFICIENT';
+								}
+								levelText = 'proficiency';
+							};
+							break;
+						case 'PROFICIENT':
+							switch (weapLevel) {
+							case 'NOT-PROF':
+								failTrainingReason = 'Once trained, '+charName+' can\'t forget their training! '+charName+' remains proficient in '+weapText;
+								break;
+							case 'PROFICIENT':
+								failTrainingReason = 'But '+charName+' is already Proficient in '+weapText+'! You need to buy Specialist training. Sorry, no refunds!';
+								break;case 'SPECIALIST':
+								break;
+							default:
+								msg = '&{template:'+fields.warningTemplate+'}{{name=Training Incomplete}}{{desc='+charName + ' needs to be a Specialist in '+weapText+' before they can master it, so that is the level I have trained '+charName+' to. Sorry, no refuneds!}}';
+								weapLevel = 'SPECIALIST';
+								break;
+							};
+							levelText = 'specialism';
+							break;
+						case 'SPECIALIST':
+							if (weapLevel !== 'MASTERY') {
+								failTrainingReason = charName + ' is already a Specialist in '+weapText+' so they need to purchase Mastery training. Sorry, no refunds!';
+								break;
+							} else if (isStyle && resolveData( weapon, fields.StylesDB, reItemData ).raw.length < 3) {
+								failTrainingReason = weapText + ' fighting style cannot be trained to any higher level than Specialist. Sorry, you\'ve wasted your money!';
+								break;
 							}
-						}
-						let styleRow = StyleTable.copyValues();
-						styleRow[fields.Style_name[0]][fields.Style_name[1]] = weapon;
-						styleRow[fields.Style_current[0]][fields.Style_current[1]] = false;
-						styleRow[fields.Style_proficiency[0]][fields.Style_proficiency[1]] = weapLevel.toUpperCase() == 'SPECIALIST' ? 2 : (weapLevel.toUpperCase() == 'MASTERY' ? 3 : 1);
-						StyleTable.addTableRow( row, styleRow );
-						sendAPI( fields.attackMaster+' --check-styles '+e._id );
+							levelText = 'mastery';
+							break;
+						case 'MASTERY':
+							failTrainingReason = charName + ' is already as skilled as you can be in '+weapText+'. I can\'t teach '+charName+' any higher skill. Sorry, no refunds!';
+							break;
+						default:
+							failTrainingReason = weapLevel + ' is some level of proficiency in '+weapon+' that I\'ve never heard of so sorry, I can\'t train '+charName+' to that level.  No refunds!';
+							break;
+						};
+					};
+					if (!failTrainingReason) {
+						usedSlots = countUsedSlots( charCS, ProfTable, totalSlots );
+						[neededSlots,weapSlots] = calcSlots( charCS, weapon, weapLevel );
+						if (neededSlots > (totalSlots-usedSlots)) {
+							failTrainingReason = 'You only have '+(totalSlots-usedSlots)+' weapon proficiency slots free and you require '+neededSlots+' to gain '+weapLevel.toLowerCase()+' in '+weapon+' so you have failed your training. Sorry, no refunds!';
+						} else {
+							setAttr( charCS, fields.WeapProfSlotsRemain, totalSlots-usedSlots-neededSlots );
+						};
+					};
+					if (failTrainingReason) {
+						sendResponse( charCS, '&{template:'+fields.warningTemplate+'}{{name=Training Failed}}{{desc='+failTrainingReason+'}}', senderId );
+						return;
+					} else if (!msg) {
+						msg = '&{template:'+fields.defaultTemplate+'}{{name=Successful Training}}{{desc='+charName + ' has learned well, and has now gained '+levelText+' in '+weapText+'. Your records have been updated.}}';
+					} else {
+						msg = '&{template:'+fields.warningTemplate+'}{{name=Training Incomplete}}{{desc='+msg+'}}';
 					}
+					sendResponse( charCS, msg, senderId );
+				} else {
+					[neededSlots,weapSlots] = calcSlots( charCS, weapon, weapLevel );
+				}
+				
+				if (isStyle && weapLevel === 'MASTERY' && resolveData( weapon, fields.StylesDB, reItemData ).raw.length < 3) weapLevel = 'SPECIALIST';
+
+				weapProf[fields.WP_name[0]][fields.WP_name[1]] = weapon;
+				weapProf[fields.WP_type[0]][fields.WP_type[1]] = weapType;
+				weapProf[fields.WP_slots[0]][fields.WP_slots[1]] = weapSlots;
+				weapProf[fields.WP_expert[0]][fields.WP_expert[1]] = '1';
+				weapProf[fields.WP_specialist[0]][fields.WP_specialist[1]] = (weapLevel == 'SPECIALIST' || weapLevel == 'MASTERY') ? '1' : '0';
+				weapProf[fields.WP_mastery[0]][fields.WP_mastery[1]] = (weapLevel == 'MASTERY') ? '1' : '0';
+				ProfTable.addTableRow( row, weapProf );
+				
+				if (isStyle) {
+					if (_.isUndefined(row = StyleTable.tableFind( fields.Style_name, weapon ))) {
+						if (_.isUndefined(row = StyleTable.tableFind( fields.Style_name, '-' ))) {
+							row = StyleTable.sortKeys.length;
+						}
+					}
+					let styleRow = StyleTable.copyValues();
+					styleRow[fields.Style_name[0]][fields.Style_name[1]] = weapon;
+					styleRow[fields.Style_current[0]][fields.Style_current[1]] = false;
+					styleRow[fields.Style_proficiency[0]][fields.Style_proficiency[1]] = weapLevel.toUpperCase() == 'SPECIALIST' ? 2 : (weapLevel.toUpperCase() == 'MASTERY' ? 3 : 1);
+					StyleTable.addTableRow( row, styleRow );
+					sendAPI( fields.attackMaster+' --check-styles '+e._id );
 				}
 			}
 		});
-		makeProficienciesMenu( [''], selected, senderId, 'Set '+weapon+' as '+weapLevel.toLowerCase() );
+		if (!silent) makeProficienciesMenu( [''], selected, senderId, 'Set '+weapon+' as '+weapLevel.toLowerCase() );
 	}
-	
+
 	/*
 	 * Handle adding all a character's weapons as Proficient
 	 */
 	 
-	async function handleAddAllProfs( args, selected, senderId ) {
-		
+	async function handleAddAllProfs( args, selected, senderId, silent=false ) {
 		try {
-			var msg = 'No weapons found';
+			if (args[0] && args[0].length && !!getObj('graphic',args[0])) selected = [{_id:args[0]}];
+			let msg = 'No weapons found';
 			_.each( selected, e => {
-				let charCS = getCharacter( e._id, true );
+				let charCS = getCharacter( e.id || e._id, false );
 				if (charCS) {
-					let ProfTable = getTable( charCS, fieldGroups.WPROF ),
-						weapons = weaponLookup( charCS );
+					const classes = classObjects( charCS, senderId ),
+						  isWarrior = classes.some( c => c.base === 'warrior' ),
+						  isWizard = classes.some( c => c.base === 'wizard' ),
+						  isPriest = classes.some( c => c.base === 'priest' ),
+						  isRogue = classes.some( c => c.base === 'rogue' ),
+						  isCreature = classes.some( c => c.base === 'creature' );
+														   
+					let weapons = weaponLookup( charCS );
 
 					weapons.push({weapon:'Innate',weapType:'Innate'});
+					weapons.push({weapon:'Single-Weapon-Style',weapType:'Fighting-Style'});
+					weapons.push({weapon:'Two-Hander-Style',weapType:'Fighting-Style'});
+					if (!isRogue && !isWizard) weapons.push({weapon:'Weapon-and-Shield-Style',weapType:'Fighting-Style'});
+					if (!isPriest && !isWizard) weapons.push({weapon:'Two-Weapon-Style',weapType:'Fighting-Style'});
+					if (isCreature) weapons.push({weapon:'Thrown-Weapon-Style',weapType:'Fighting-Style'});
+					if (isCreature) weapons.push({weapon:'Bowyer-Style',weapType:'Fighting-Style'});
 
 					for (let row = 0; row < weapons.length; row++) {
-						handleAddProf( ['PROFICIENT', weapons[row].weapon, weapons[row].weapType], [e] );
+						handleAddProf( ['~PROFICIENT', weapons[row].weapon, weapons[row].weapType], [e], null, silent || row < (weapons.length-1) );
 						msg = 'Set all weapons as proficient';
 					}
 				}
 			});
-			makeProficienciesMenu( [''], selected, senderId, msg );
+			if (!silent) makeProficienciesMenu( [''], selected, senderId, msg );
 		} catch (e) {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
 		}
+	}
+	
+	/*
+	 * Check with GM if a freshly dropped token represents
+	 * a PC, NPC or Solo Creature (which should have linked
+	 * default tokens) or a Mob Creature which should not
+	 * have linked bars
+	 */
+	 
+	const tokenType = function( tokenID, delay=false ) {
+		const charCS = getCharacter( tokenID );
+		if (!charCS) return;
+		
+		const curToken = getObj('graphic',tokenID);
+		if (curToken.get('isdrawing')) return;
+		
+		const bar1val = curToken.get('bar1_value'),
+			  bar2val = curToken.get('bar2_value'),
+			  bar3val = curToken.get('bar3_value'),
+			  dtExists = String(bar1val) + String(bar2val) + String(bar3val);
+		
+//		log('tokenType: default token = '+dtExists+', length = '+dtExists.trim().length);
+		if (dtExists  && dtExists.trim().length) return;
+		const content = '&{template:'+fields.defaultTemplate+'}{{title=Character Type}}'
+				+ '{{desc=Select the type of Character from the following:\n[Player Character (PC)](!cmd --nowaitmsg --button '+BT.AB_TOKEN+'||) [Non-Player Character (NPC)](!cmd --nowaitmsg --button '+BT.AB_TOKEN+'||) [Solo Creature](!cmd --nowaitmsg --button '+BT.AB_TOKEN+'||) [Creature Mob](!cmd --nowaitmsg --button '+BT.AB_TOKEN_NONE+'||) [None of these](!magic --message '+tokenID+'|Setting Character Type|The token has not been changed.  Use the GM\'s *Token Setup > Manage Token Bars* to change token bar settings.)}}'
+				+ '{{hide1=**PC or NPC:** These characters have tokens that are fully linked to their character sheet, with values changed on one mirrored on the other.}}'
+				+ '{{hide2=**Solo Creature:** A creature that has a fully linked token and has a one to one relationship token to character sheet.}}'
+				+ '{{hide3=**Creature Mob:** One character sheet that has multiple tokens on the same page. The token bars are not fully linked to the character sheet so that each token can have different values.}}'
+				+ '{{hide4=**None of these:** Does not set a default token}}';
+//		log('tokenType: content = '+content);
+		if (delay) {
+			setTimeout( () => sendFeedback(content), 1000 );
+		} else {
+			sendFeedback(content);
+		};
+		return;
 	}
 	
 	/*
@@ -3548,10 +4643,10 @@ var CommandMaster = (function() {
 	 * as a proficiency
 	 */
 	 
-	var handleReviewProf = function( args, selected ) {
+	const handleReviewProf = function( args, selected ) {
 		
-		var cmdStr = args.join('|'),
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Return to Menu}}'
+		const cmdStr = args.join('|'),
+			  content = '&{template:'+fields.messageTemplate+'}{{name=Return to Menu}}'
 				+ '{{desc=[Return to Menu](!cmd --add-profs '+cmdStr+') or do something else}}';
 		setTimeout( sendFeedback, 2000, content,flags.feedbackName,flags.feedbackImg );
 	}
@@ -3559,30 +4654,36 @@ var CommandMaster = (function() {
 	/*
 	 * Handle the selection of a class and level
 	 */
-	 
+ 
 	async function handleClassSelection( args, selected, senderId, isGM ) {
 		
 		try {
 			var errFlag = false;
 			
-			sendWait( senderId, 1 );
+			sendWait( senderId, 1, 'Cmd handleClassSelection' );
+			const checkOverwrite = function( tokenID, charCS, args ) {
+				args[0] = ([BT.CREATURE,BT.NPC,BT.SERVICE].includes(args[0].toUpperCase()) ? BT.CREATURE_CKD : BT.CONTAINER_CKD);
+				const content = '&{template:'+fields.warningTemplate+'}{{title=Overwrite '+charCS.get('name')+'?}}'
+							+ '{{desc=You are about to overwrite the Character Sheet for '+charCS.get('name')+'. '
+							+ 'Are you sure this is what you want to do?\n'
+							+ '[Yes Continue](!cmd --button '+args.join('|').replace(/\)/g,'&#41;')+') [No Cancel](!magic --message gm|'+tokenID+'|Cancelled|The operation has been cancelled)}}';
+				sendFeedback( content );
+				return;
+			};
 		
-			var setClassAndRace = function( cmd, args, token, value, senderId ) {
+ 			const setClassAndRace = function( cmd, args, token, value, senderId, qualifier ) {
 				
 				let errFlag = false;
 				return new Promise(resolve => {
 					try {
-						let charCS = getCharacter( token._id );
-							
+						const charCS = getCharacter( token._id );
 						if (!charCS) return;
 						
+						if (qualifier && qualifier.length) setAttr( charCS, fields.CreatureQualifier, qualifier );
+
 						cmd = cmd.toUpperCase();
 						
-						let baseThac0val,
-							container = cmd === BT.CONTAINER,
-							isResetContainer = cmd === BT.RESET_CONTAINER;
-						
-						switch (cmd.toUpperCase()) {
+						switch (cmd) {
 						case BT.CLASS_F:
 							setAttr( charCS, fields.Fighter_class, value );
 							break;
@@ -3623,30 +4724,46 @@ var CommandMaster = (function() {
 							args[1] = 'Human';
 							break;
 						case BT.RESET_CONTAINER:
-							log('setClassAndRace: resetting container');
 							setAttr( charCS, fields.Old_lock, '-' );
 							setAttr( charCS, fields.Old_trap, '-' );
+						case BT.NPC:
+						case BT.SERVICE:
 						case BT.CREATURE:
 						case BT.CONTAINER:
-							let currentRace = attrLookup( charCS, fields.Race ) || '';
-							let currentClass = classObjects( charCS, senderId );
-							let newToken = (currentRace == '' && currentClass.length == 1 && currentClass[0].name == 'creature' && currentClass[0].level == 0);
-							setCreatureAttrs( cmd, charCS, senderId, value, token );
-							if (!newToken && !isResetContainer) break;
+							const pc = charCS.get('controlledby').split(','),
+								  race = attrLookup( charCS, fields.Race ),
+								  gender = (attrLookup( charCS, fields.Gender ) || '').dbName(),
+								  classObjs = classObjects( charCS ),
+								  defClass = (classObjs.length == 1 && classObjs[0].name == 'creature' && classObjs[0].level == 0);
+							
+							if ((race && race.length && gender !== 'container') || !defClass || (pc && (pc.length > 1 || pc[0].length) && !pc.includes('all'))) {
+								checkOverwrite( token._id, charCS, args );
+								errFlag = true;
+								return;
+							}
+						case BT.CREATURE_CKD:
+						case BT.CONTAINER_CKD:
+							const currentRace = attrLookup( charCS, fields.Race ) || '',
+								  currentClass = classObjects( charCS, senderId ),
+								  newToken = (currentRace == '' && currentClass.length == 1 && currentClass[0].name == 'creature' && currentClass[0].level == 0);
+							setCreatureAttrs( cmd, charCS, senderId, value, token, qualifier );
+							tokenType( token._id, true );
+							if (!newToken && !cmd === BT.RESET_CONTAINER) break;
 							handleSetTokenBars( [''], [token], senderId, true );
 							setDefaultTokenForCharacter( charCS, getObj('graphic',token._id) );
 							break;
 						default:
-							sendDebug( 'handleClassSelection: invalid class selection command '+cmd);
 							sendError( 'Internal CommandMaster Error' );
 							break;
 						};
-						if (cmd !== BT.CONTAINER) {
-							if (cmd !== BT.CREATURE) {
+						if (cmd !== BT.CONTAINER && cmd !== BT.CONTAINER_CKD) {
+							if (![BT.CREATURE,BT.NPC,BT.SERVICE,BT.CREATURE_CKD].includes(cmd)) {
 								handleGetBaseThac0( charCS );
 								handleCheckWeapons( token._id, charCS );
 							}
 							handleCheckSaves( null, senderId, [token], true );
+							sendAPI( fields.attackMaster + ' --checkmods '+token._id+'|quiet' );
+							displayClassLevel( charCS );
 						};
 						parseDesc( charCS, senderId );
 					} catch (e) {
@@ -3660,20 +4777,32 @@ var CommandMaster = (function() {
 				});
 			};
 			
-			async function classAndRace( cmd, args, token, value, senderId ) {
-				return await setClassAndRace( cmd, args, token, value, senderId );
+			async function classAndRace( cmd, args, token, value, senderId, selected, msg, qualifier ) {
+				const errFlag = await setClassAndRace( cmd, args, token, value, senderId, qualifier );
+				if (!errFlag && selected.length === 1) makeClassMenu( args, selected, senderId, true, msg );
+			};
+			
+			const cmd = args[0],
+				  tokenID = args[3],
+				  charCS = getCharacter( tokenID );
+				
+			if (!charCS && (!selected || !selected.length)) {
+				sendResponseError(senderId,messages.noToken);
+				return;
 			}
 			
-			if (!args[3] && (!selected || !selected.length)) return;
-			
-			var cmd = args[0],
-				value = args[1],
-				tokenID = args[3],
+			let	qualifier = args[1].split('%%'),
 				msg = '',
 				ability = true,
-				dB = fields.ClassDB,
-				valObj;
+				dB = fields.ClassDB;
 				
+			const value = qualifier.shift();
+				
+			if (!qualifier.length) {
+				qualifier = (attrLookup( charCS, fields.NPCqualifier ) || '').split('%%');
+				qualifier.shift();
+			};
+			
 			switch (cmd.toUpperCase()) {
 			case BT.CLASS_F:
 				msg = 'Warrior class '+value+' selected';
@@ -3726,40 +4855,35 @@ var CommandMaster = (function() {
 				dB = fields.RaceDB;
 				break;
 			case BT.RESET_CONTAINER:
+			case BT.NPC:
+			case BT.SERVICE:
 			case BT.CREATURE:
 			case BT.CONTAINER:
+			case BT.CREATURE_CKD:
+			case BT.CONTAINER_CKD:
 				msg = 'Creature type '+(value || 'chest reset')+' selected';
 				args[2] = 'Human';
 				dB = fields.RaceDB;
 				break;
 			default:
-				sendDebug( 'handleClassSelection: invalid class selection command '+cmd);
 				sendError( 'Internal CommandMaster Error' );
 				return;
 			}
-			if (ability && value) {
-				let abObj = abilityLookup( dB, value );
-				if (!abObj.obj) {
-					sendError('Class/Race '+value+' not found in any Class or Race database',msg_orig[senderId]);
-					return;
-				}
-			};
 			
-			let t=0;
 			if (tokenID) {
-				errFlag = await setClassAndRace( cmd, args, {_id:tokenID}, value, senderId );
+				errFlag = await setClassAndRace( cmd, args, {_id:tokenID}, value, senderId, qualifier );
 			} else {
-				for( const token of selected) {
-					setTimeout( classAndRace, (10000*t++), cmd, args, token, value, senderId );
+				let t=0;
+				for(const token of selected) {
+					setTimeout( classAndRace, (1000*t++), cmd, args, token, value, senderId, selected, msg, qualifier );
 				};
-				if (selected.length === 1) makeClassMenu( args, selected, senderId, isGM, msg );
 			}
 		} catch (e) {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
 			errFlag = true;
 		}
 	};
-	
+
 	/*
 	 * Handle any changed API commands registered with CommandMaster 
 	 * by other API scripts.  Search the Ability macros for the 
@@ -3769,7 +4893,7 @@ var CommandMaster = (function() {
 	 
 	var handleChangedCmds = function() {
 		
-		var searchStrs = [],
+		let searchStrs = [],
 			reOld,oldStr,newStr,
 			changedAbilities;
 
@@ -3792,14 +4916,15 @@ var CommandMaster = (function() {
 			log('handleChangedCmds nothing changed');
 			return;
 		}
+		let changed, charID, charCS, action;
 		changedAbilities = filterObjs(function(obj){
-			let changed = false;
+			changed = false;
 			if (obj.get('type') != 'ability') {return changed;}
-			let charID=obj.get('characterid');
+			charID=obj.get('characterid');
 			if (!charID) {return changed;}
-			let charCS=getObj('character',charID);
+			charCS=getObj('character',charID);
 			if (!charCS) {return changed;}
-			let action=obj.get('action');
+			action=obj.get('action');
 			_.each(searchStrs,str=>{
 				if (str.oldStr.test(action)) {
 					log('handleChangedCmds database or character '+charCS.get('name')+' ability '+obj.get('name')+' updated to '+str.newStr);
@@ -3823,16 +4948,14 @@ var CommandMaster = (function() {
 	async function handleEditAbilities( args, firstFind ) {
 		
 		try {
-			var oldStr = args[1],
-				newStr = args[2],
-				selected = args[3],
-				changeNext = args[4],
+			const oldStr=parseStr(args[1]),
+				  newStr=parseStr(args[2]).replace('$$',''),
+				  dbVersion = /v\d+\.\d+/i;
+				  
+			let	selected = (_.isUndefined(args[3]) || String(args[3]).toLowerCase() !== 'false'),
+				changeNext = (!(_.isUndefined(args[4]) || String(args[4]).toLowerCase() !== 'true')),
 				endOfSearch = true,
-				dbVersion = /v\d+\.\d+/i,
-				reOld;
-			
-			changeNext = (!(_.isUndefined(changeNext) || String(changeNext).toLowerCase() !== 'true'));
-			selected = (_.isUndefined(selected) || String(selected).toLowerCase() !== 'false');
+				reOld, changed, charID, charCS, action, charName, abilityName;
 			
 			if (!changeNext && !selected) {
 				makeMsg('Cancelled','OK, cancelled');
@@ -3841,8 +4964,6 @@ var CommandMaster = (function() {
 				makeMsg('Skipping', 'OK, skipped that one');
 			}
 			
-			newStr=parseStr(newStr).replace('$$','');
-			oldStr=parseStr(oldStr);
 			if (oldStr.endsWith('$$')) {
 				oldStr=escapeRegExp(oldStr.replace('$$',''));
 				reOld=new RegExp(oldStr+'\\)|'+oldStr+'$','img');
@@ -3851,16 +4972,16 @@ var CommandMaster = (function() {
 			};
 
 			filterObjs(function(obj){
-				let changed = false;
+				changed = false;
 				if (!changeNext && !selected) {return false;}
 				if (obj.get('type') != 'ability') {return false;}
-				let charID=obj.get('characterid');
+				charID=obj.get('characterid');
 				if (!charID) {return false;}
-				let charCS=getObj('character',charID);
+				charCS=getObj('character',charID);
 				if (!charCS) {return false;}
-				let action=obj.get('action'),
-					charName = charCS.get('name'),
-					abilityName = obj.get('name');
+				action=obj.get('action');
+				charName = charCS.get('name');
+				abilityName = obj.get('name');
 				if (dbVersion.test(charName)) {
 					dbVersion.test(''); //reset the test to start from beginning of next string
 					return false;
@@ -3899,8 +5020,7 @@ var CommandMaster = (function() {
 			sendCatchError('CommandMaster',null,e,'CommandMaster handleEditAbilities()');
 		}
 	}
-		
-	
+
 	/*
 	 * Handle setting ability macros selected in a menu 
 	 * for all currently selected tokens.
@@ -3908,19 +5028,17 @@ var CommandMaster = (function() {
 	 
 	var handleSetAbility = function( args, selected ) {
 		
-		var menuType = args[1],
-			buttonName = args[2],
-			api = args[3],
-			action = args[4],
-			ability = args[5],
-			replaceAbility = args[6],
-			cmdStr = parseCmd( api, action ).replace('$$',''),
-			searchStr = new RegExp(escapeRegExp(cmdStr)+'\\s*\\)|'+escapeRegExp(cmdStr)+'\\s*$','img'),
-			curToken, charCS,
-			abilityObjs,
-			charIDs = [];
+		const menuType = args[1],
+			  buttonName = args[2],
+			  api = args[3],
+			  action = args[4],
+			  ability = args[5],
+			  replaceAbility = args[6],
+			  cmdStr = parseCmd( api, action ).replace('$$',''),
+			  abilityObjs = findAbilities( api, action, selected );
+			  
+		let	charIDs = [];
 			
-		abilityObjs = findAbilities( api, action, selected );
 		_.each( selected, s => charIDs.push(getObj('graphic',s._id).get('represents')));
 		charIDs = charIDs.filter( c => !!c );
 		
@@ -3953,45 +5071,51 @@ var CommandMaster = (function() {
 	 * Handle the setting of base saving throws based on 
 	 * the level(s) of the character - best save wins
 	 */
-	 
+ 
 	async function handleSetSaves( args, selected, senderId ) {
 		
 		try {
-			var abMenu = args[1],
-				setLevel = parseInt(args[2] || 0),
-				raceMods,
-				content = '&{template:'+fields.defaultTemplate+'}{{name=Set Base Saves}}'
+			const abMenu = args[1];
+			
+			let	raceMods, tokenID, charCS,
+				tokenName, 
+				fighterLevel, wizardLevel, priestLevel, rogueLevel,
+				race, constitution,
+				monsterHD, monsterHDplus, monsterIntField, monsterIntNum, monsterInt, monsterLevel,
+				warriorSaves, wizardSaves, priestSaves, rogueSaves, 
+				ppdSave, rswSave, ppSave, bSave, sSave,
+				content = '&{template:'+fields.menuTemplate+'}{{name=Set Base Saves}}'
 						+ '{{=Based on their level(s) and race(s), base saves have been set to}}';
 			
 			_.each( selected, curToken => {
 				
-				var	tokenID = curToken._id,
-					charCS = getCharacter( tokenID );
+				tokenID = curToken._id;
+				charCS = getCharacter( tokenID );
 					
 				if (!tokenID || !charCS) {return};
 				
-				var	tokenName = getObj('graphic',tokenID).get('name'),
-					fighterLevel = attrLookup( charCS, fields.Fighter_level ) || 0,
-					wizardLevel = attrLookup( charCS, fields.Wizard_level ) || 0,
-					priestLevel = attrLookup( charCS, fields.Priest_level ) || 0,
-					rogueLevel = attrLookup( charCS, fields.Rogue_level ) || 0,
-					race = (attrLookup( charCS, fields.Race ) || 'human').dbName(),
-					constitution = attrLookup( charCS, fields.Constitution ) || 0,
-					monsterHD = parseInt(attrLookup( charCS, fields.Monster_hitDice )) || 0,
-					monsterHPplus = parseInt(attrLookup( charCS, fields.Monster_hpExtra )) || 0,
-					monsterIntField = attrLookup( charCS, fields.Monster_int ) || '',
-					monsterIntNum = (monsterIntField.match(/\d+/)||["1"])[0],
-					monsterInt = monsterIntField.toLowerCase().includes('non') ? 0 : monsterIntNum,
-					monsterLevel = Math.ceil((monsterHD + Math.ceil(monsterHPplus/4)) / (monsterInt != 0 ? 1 : 2)),  // Calculation based on p65 of DMG
-					warriorSaves = baseSaves.Warrior[saveLevels.Warrior[Math.min(Math.max(fighterLevel,monsterLevel),saveLevels.Warrior.length-1)]],
-					wizardSaves = baseSaves.Wizard[saveLevels.Wizard[Math.min(wizardLevel,saveLevels.Wizard.length-1)]],
-					priestSaves = baseSaves.Priest[saveLevels.Priest[Math.min(priestLevel,saveLevels.Priest.length-1)]],
-					rogueSaves = baseSaves.Rogue[saveLevels.Rogue[Math.min(rogueLevel,saveLevels.Rogue.length-1)]],
-					ppdSave = Math.min(warriorSaves[0],wizardSaves[0],priestSaves[0],rogueSaves[0]),
-					rswSave = Math.min(warriorSaves[1],wizardSaves[1],priestSaves[1],rogueSaves[1]),
-					ppSave = Math.min(warriorSaves[2],wizardSaves[2],priestSaves[2],rogueSaves[2]),
-					bSave = Math.min(warriorSaves[3],wizardSaves[3],priestSaves[3],rogueSaves[3]),
-					sSave = Math.min(warriorSaves[4],wizardSaves[4],priestSaves[4],rogueSaves[4]);
+				tokenName = getObj('graphic',tokenID).get('name');
+				fighterLevel = attrLookup( charCS, fields.Fighter_level ) || 0;
+				wizardLevel = attrLookup( charCS, fields.Wizard_level ) || 0;
+				priestLevel = attrLookup( charCS, fields.Priest_level ) || 0;
+				rogueLevel = attrLookup( charCS, fields.Rogue_level ) || 0;
+				race = (attrLookup( charCS, fields.Race ) || 'human').dbName();
+				constitution = attrLookup( charCS, fields.Constitution ) || 0;
+				monsterHD = parseInt(attrLookup( charCS, fields.Monster_hitDice )) || 0;
+				monsterHPplus = parseInt(attrLookup( charCS, fields.Monster_hpExtra )) || 0;
+				monsterIntField = attrLookup( charCS, fields.Monster_int ) || '';
+				monsterIntNum = (monsterIntField.match(/\d+/)||["1"])[0];
+				monsterInt = monsterIntField.toLowerCase().includes('non') ? 0 : monsterIntNum;
+				monsterLevel = Math.ceil((monsterHD + Math.ceil(monsterHPplus/4)) / (monsterInt != 0 ? 1 : 2));  // Calculation based on p65 of DMG
+				warriorSaves = baseSaves.Warrior[saveLevels.Warrior[Math.min(Math.max(fighterLevel,monsterLevel),saveLevels.Warrior.length-1)]];
+				wizardSaves = baseSaves.Wizard[saveLevels.Wizard[Math.min(wizardLevel,saveLevels.Wizard.length-1)]];
+				priestSaves = baseSaves.Priest[saveLevels.Priest[Math.min(priestLevel,saveLevels.Priest.length-1)]];
+				rogueSaves = baseSaves.Rogue[saveLevels.Rogue[Math.min(rogueLevel,saveLevels.Rogue.length-1)]];
+				ppdSave = Math.min(warriorSaves[0],wizardSaves[0],priestSaves[0],rogueSaves[0]);
+				rswSave = Math.min(warriorSaves[1],wizardSaves[1],priestSaves[1],rogueSaves[1]);
+				ppSave = Math.min(warriorSaves[2],wizardSaves[2],priestSaves[2],rogueSaves[2]);
+				bSave = Math.min(warriorSaves[3],wizardSaves[3],priestSaves[3],rogueSaves[3]);
+				sSave = Math.min(warriorSaves[4],wizardSaves[4],priestSaves[4],rogueSaves[4]);
 					
 				if (_.isUndefined(raceSaveMods[race])) {
 					raceMods = raceSaveMods.human;
@@ -4035,7 +5159,7 @@ var CommandMaster = (function() {
 			sendCatchError('CommandMaster',msg_orig[senderId],e);
 		}
 	};
-	
+
 	/*
 	 * Handle setting the visibility of the token name 
 	 * to the Players, which effects how RoundMaster
@@ -4043,18 +5167,20 @@ var CommandMaster = (function() {
 	 * actions when it is their turn.
 	 */
 	 
-	var handleTokenNameVisibility = function( args, selected ) {
+	const handleTokenNameVisibility = function( args, selected ) {
 		
-		var cmd = args[0],
-			abMenu = args[1],
-			playerID = args[3] || '',
-			tokens = [];
+		const cmd = args[0],
+			  abMenu = args[1],
+			  playerID = args[3] || '';
+			  
+		let	tokens = [],
+			curToken, charCS;
 		
 		_.each( selected, sel => {
-			let curToken = getObj('graphic',sel._id);
+			curToken = getObj('graphic',sel._id);
 			curToken.set('showplayers_name',(cmd == BT.AB_PC));
 			curToken.set('showplayers_bar3',(cmd == BT.AB_PC));
-			let charCS = getObj('character',curToken.get('represents'));
+			charCS = getObj('character',curToken.get('represents'));
 			if (charCS) {
 				charCS.set('controlledby',playerID);
 				charCS.set('inplayerjournals',playerID);
@@ -4062,7 +5188,7 @@ var CommandMaster = (function() {
 			tokens.push(curToken.get('name'));
 		});
 		tokens.filter(t => !!t).sort();
-		sendFeedback('&{template:'+fields.defaultTemplate+'}'
+		sendFeedback('&{template:'+fields.menuTemplate+'}'
 					+'{{name=Token Ownership}}'
 					+'{{desc=The following tokens are now '+(cmd == BT.AB_PC ? 'Player' : 'DM')+' controlled}}'
 					+'{{desc1='+tokens.join(', ')+'}}'
@@ -4080,14 +5206,15 @@ var CommandMaster = (function() {
 			if (!args) args = [];
 			if (!selected) selected = [];
 
-			var cmd = args[0] || '',
-				abMenu = args[1] || BT.AB_SIMPLE,
-				tokenID = (selected && selected.length ? selected[0]._id : ''),
-				primaryFields = [fields.AC[0],fields.Thac0_base[0],fields.HP[0]],
+			const cmd = args[0] || '',
+				  abMenu = args[1] || BT.AB_SIMPLE,
+				  tokenID = (selected && selected.length ? selected[0]._id : '');
+				  
+			let	primaryFields = [fields.AC[0],fields.Thac0_base[0],fields.HP[0]],
 				curToken, charCS;
 				
-			var getBarName = function( token, charCS, bar, setBar=false ) {
-				var nameObj = getObj('attribute',token.get(bar+'_link')),
+			const getBarName = function( token, charCS, bar, setBar=false ) {
+				let nameObj = getObj('attribute',token.get(bar+'_link')),
 					name;
 				if (!!nameObj) {
 					name = nameObj.get('name');
@@ -4121,7 +5248,7 @@ var CommandMaster = (function() {
 				return;
 			};
 			if (cmd === BT.AB_ASK_TOKENBARS) {
-				sendFeedback( '&{template:'+fields.defaultTemplate+'}{{name=Set Default Token Bars}}'
+				sendFeedback( '&{template:'+fields.menuTemplate+'}{{name=Set Default Token Bars}}'
 							+ '{{desc=You are about to set the default token bars to:\n'
 							+ '<span style="color:green">Bar1 (green)</span> = '+getBarName( curToken, charCS, 'bar1' )+'\n'
 							+ '<span style="color:blue">Bar2 (blue)</span> = '+getBarName( curToken, charCS, 'bar2' )+'\n'
@@ -4156,23 +5283,26 @@ var CommandMaster = (function() {
 	 * selected by the user 
 	 */
 	 
-	var handleSetTokenBars = function( args, selected, senderId, silent=false ) {
+	var handleSetTokenBars = function( args, selected, senderId, silent=false ) {  	// toLowerCase
 		
-		var cmd = args[0],
-			abMenu = args[1],
-			content = '',
+		const cmd = args[0],
+			  abMenu = args[1];
+			  
+		let	content = '',
 			allTokens = false,
 			names = [],
 			linked = '',
 			not = '',
 			setCmd = BT.AB_TOKEN_SET_ALL;
 			
-		var setBars = function(cmd, senderId, content, token, allTokens, silent) {
+		silent = silent || ((args[2] || '').toLowerCase().trim() === 'silent');
+			
+		const setBars = function(cmd, senderId, content, token, allTokens, silent) {
 			return new Promise(resolve => {
 				try {
-					var tokenID = token._id || token.id,
-						curToken = getObj('graphic',tokenID),
-						charCS = getCharacter(tokenID);
+					const tokenID = token._id || token.id,
+						  curToken = getObj('graphic',tokenID),
+						  charCS = getCharacter(tokenID);
 						
 					if (charCS) {
 						let bar1obj, bar2obj, bar3obj;
@@ -4189,24 +5319,24 @@ var CommandMaster = (function() {
 							monsterThac0val = parseInt(attrLookup(charCS,fields.MonsterThac0)),
 							baseThac0val = parseInt(attrLookup(charCS,fields.Thac0_base));
 
-						if (isNaN(ACval) || String(ACval).trim() == '') ACval = 10;
 						if (isNaN(monsterACval) || String(monsterACval).trim() == '') monsterACval = 10;
+						if (isNaN(ACval) || String(ACval).trim() == '') ACval = monsterACval;
 						if (isNaN(thac0val) || String(thac0val).trim() == '') thac0val = 20;
 						if (isNaN(monsterThac0val) || String(monsterThac0val).trim() == '') monsterThac0val = 20;
 						if (isNaN(baseThac0val) || String(baseThac0val).trim() == '') baseThac0val = 20;
-
+						
 						ACval = (!ACval || !monsterACval) ? (ACval + monsterACval) : Math.min(monsterACval,ACval);
 						thac0val = Math.min(monsterThac0val,thac0val,baseThac0val,handleGetBaseThac0( charCS ));
-
+						
 						if (AC) {
 							AC.set('current',ACval);
 						} else {
-							AC = createObj('attribute', {characterid:charCS.id, name:fields.AC[0], current:ACval});
+							AC = createObj('attribute', {characterid:charCS.id, name:fields.AC[0], current:ACval, max:''});
 						}
 						if (thac0) {
 							thac0.set('current',thac0val);
 						} else {
-							thac0 = createObj('attribute', {characterid:charCS.id, name:fields.Thac0_base[0], current:thac0val});
+							thac0 = createObj('attribute', {characterid:charCS.id, name:fields.Thac0_base[0], current:thac0val, max:''});
 						}
 						if (!HP) HP = createObj('attribute', {characterid:charCS.id, name:fields.HP[0], current:1, max:1});
 						
@@ -4221,13 +5351,13 @@ var CommandMaster = (function() {
 							curToken.set('bar2_link',((!!bar2obj && cmd !== BT.AB_TOKEN_NONE) ? bar2obj.id : ''));
 							curToken.set('bar3_link',((!!bar3obj && cmd !== BT.AB_TOKEN_NONE) ? bar3obj.id : ''));
 						}
-
+						
 						curToken.set({bar1_value:(!!bar1obj ? bar1obj.get('current') : ''),bar1_max:(!!bar1obj ? bar1obj.get('max') : '')});
 						curToken.set({bar2_value:(!!bar2obj ? bar2obj.get('current') : ''),bar2_max:(!!bar2obj ? bar2obj.get('max') : '')});
 						curToken.set({bar3_value:(!!bar3obj ? bar3obj.get('current') : ''),bar3_max:(!!bar3obj ? bar3obj.get('max') : '')});
 
 						if (!allTokens && !silent) names.push(curToken.get('name'));
-						sendAPI( '!attk --check-ac '+tokenID+'|silent' );
+						sendAPI( '!attk --nowaitmsg --check-ac '+tokenID+'|silent' );
 						
 						setDefaultTokenForCharacter(charCS,curToken);
 					}
@@ -4261,13 +5391,13 @@ var CommandMaster = (function() {
 		}
 		
 		if (!silent) {
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Setting Token Circles}}';
+			content = '&{template:'+fields.menuTemplate+'}{{name=Setting Token Circles}}';
 			if (cmd === BT.AB_TOKEN_NONE) {
 				content += '{{desc=Bar 1, 2 & 3 links set to \"None\"\n'
 						+  '<span style="color:green">Bar1 (green)</span> value set to '+state.RPGMaster.tokenFields[0]+'\n'
 						+  '<span style="color:blue">Bar2 (blue)</span> value set to '+state.RPGMaster.tokenFields[1]+'\n'
 						+  '<span style="color:red">Bar3 (red)</span> value set to '+state.RPGMaster.tokenFields[2]+'\n}}'
-						+  '{{desc1=This is best for multi-token Character Sheets e.g. Creature mobs. Most spells will work on mobs where part of the mob is in the area of effect, but not all (e.g. *haste* and *slow*)}}';
+						+  '{{desc1=This is best for multi-token Character Sheets e.g. Creature mobs. Area effect magical effects *should* work on mobs where part of the mob is in the area of effect, as long as spell effects in the Effects-DB have been created using the correct RPGMaster API commands.}}';
 			} else {
 				content += '{{desc=<span style="color:green">Bar1 (green)</span> linked to '+state.RPGMaster.tokenFields[0]+'\n'
 						+  '<span style="color:blue">Bar2 (blue)</span> linked to '+state.RPGMaster.tokenFields[1]+'\n'
@@ -4282,7 +5412,7 @@ var CommandMaster = (function() {
 			content += '{{desc2=For all tokens';
 			if (cmd === BT.AB_TOKEN_SET_LINKED) content += ' with linked bars';
 			content += '}}';
-			if (silent) sendWait(findTheGM(),0);
+			if (silent) sendWait(findTheGM(),0,'Cmd handleSetTokenBars');
 		}
 		
 		_.each( selected, token => {
@@ -4299,13 +5429,13 @@ var CommandMaster = (function() {
 	/*
 	 * Handle switching char sheet control between DM & Players
 	 */
-	 
-	var handleSetCSctrl = function( args, senderId ) {
+ 
+	const handleSetCSctrl = function( args, senderId ) {
 		
-		var charID = args[1],
-			playerID = args[2] || '',
-			charCS = getObj('character',charID),
-			tokens = findObjs({type:'graphic',subtype:'token',represents:charID});
+		const charID = args[1],
+			  playerID = args[2] || '',
+			  charCS = getObj('character',charID),
+			  tokens = findObjs({type:'graphic',subtype:'token',represents:charID});
 		
 		charCS.set('inplayerjournals',playerID);
 		charCS.set('controlledby',playerID);
@@ -4317,17 +5447,18 @@ var CommandMaster = (function() {
 	/* 
 	 * Handle changing all illegal character and token names to valid ones
 	 */
-	 
-	var handleChangeAllNames = function( args ) {
+
+	const handleChangeAllNames = function( args ) {
 		
+		let name = '';
 		_.each( findObjs({type:'character'}), o => {
-			let name = o.get('name');
+			name = o.get('name');
 			if (name && reInvalid.test(name)) {
 				o.set('name',name.replace(reInvalid,''));
 			};
 		});
 		_.each( findObjs({type:'graphic'}), o => {
-			let name = o.get('name');
+			name = o.get('name');
 			if (name && reInvalid.test(name)) {
 				o.set('name',name.replace(reInvalid,''));
 			};
@@ -4339,8 +5470,8 @@ var CommandMaster = (function() {
 	/*
 	 * Handle changing a name that has been found to be illegal
 	 */
-	
-	var handleChangeObjName = function( args ) {
+
+	const handleChangeObjName = function( args ) {
 		
 		if (args[2] != 'player') {
 			let obj = getObj(args[2],args[3]);
@@ -4356,15 +5487,14 @@ var CommandMaster = (function() {
 	 * Change the stored images for a trapped/locked container
 	 */
 	 
-	var handleChangeImages = function( args, selected, senderId ) {
+	const handleChangeImages = function( args, selected, senderId ) {
 		
 		if (!args) return;
 
-		var cmd = args[0],
-			tokenID = args[1],
-			imgType = args[2] || 'closed-img',
-			value = args[3],
-			charCS = getCharacter(tokenID);
+		const charCS = getCharacter(args[1]),
+			  imgType = args[2] || 'closed-img',
+			  qualifier = args[3] || '',
+			  value = qualifier.split('%%')[0];
 			
 		if (!charCS) {
 			sendError( 'Invalid container token specified for setting the '+imgType+' image for a trapped / locked container', msg_orig[senderId] );
@@ -4375,31 +5505,336 @@ var CommandMaster = (function() {
 			return;
 		};
 		
-		var	curToken = getObj('graphic',selected[0]._id),
-			curImg = !!curToken ? curToken.get('imgsrc') : (imgType === 'open-img' ? design.open_img : (imgType === 'closed-img' ? design.closed_img : ''));
+		const curToken = getObj('graphic',selected[0]._id),
+			  curImg = !!curToken ? curToken.get('imgsrc') : (imgType === 'open-img' ? design.open_img : (imgType === 'closed-img' ? design.closed_img : ''));
+			  
+		let	storeMsg = 'The stored '+imgType+' for the trapped / locked container '+charCS.get('name')+' has been successfully changed';
 			
 		if (imgType.includes('img')) {
-			setAttr( charCS, [imgType,'current'], getCleanImgsrc(curImg) );
-			setAttr( charCS, [imgType+'-size','current'], curToken.get('width') );
-			setAttr( charCS, [imgType+'-size','max'], curToken.get('height') );
+			if (curImg.includes('marketplace')) {
+				sendFeedback(messages.imgMsg);
+				storeMsg = 'Marketplace image selected: unable to use this image';
+			} else {
+				setAttr( charCS, [imgType,'current'], getCleanImgsrc(curImg) );
+				setAttr( charCS, [imgType,'max'], curToken.get('rotation') );
+				setAttr( charCS, [imgType+'-size','current'], curToken.get('width') );
+				setAttr( charCS, [imgType+'-size','max'], curToken.get('height') );
+			}
 		} else {
 			setAttr( charCS, [imgType,'current'], value );
+			setAttr( charCS, fields.NPCqualifier, qualifier );
 		};
 
 		args.shift();
-		makeChangeImagesMenu( args, senderId, 'The stored '+imgType+' for the trapped / locked container '+charCS.get('name')+' has been successfully changed');
+		makeChangeImagesMenu( args, senderId, storeMsg);
 		return;
 	}
+
+	/*
+	 * handle setting a class if converting a sheet with an 
+	 * undefined character class set on it.
+	 */
+	 
+	const handleConvertClass = function( args, selected, senderId ) {
+		
+		const cmd = args[0],
+			  charID = args[1],
+			  sheetIndex = args[2],
+			  curClass = args[3],
+			  curLevel = args[4],
+			  charCS = getObj( 'character', charID );
+			  
+		let	newClass = args[5],
+			baseClass, classIndex;
+			
+		if (!charCS) {
+			sendError('handleConvertClass: invalid character ID');
+			return;
+		}
+		if (cmd === BT.SET_CLASS) {
+			baseClass = clTypeLists[abilityLookup( fields.ClassDB, newClass ).type];
+		} else {
+			baseClass = newClass;
+			newClass = curClass;
+		};
+		if (baseClass) {
+			classIndex = primeClasses.map(c => c.toLowerCase()).indexOf(baseClass.type);
+		}
+		if (!baseClass || classIndex < 0) {
+			LibFunctions.sendError('Defined class '+newClass+' is of an undefined type. Check definition in Class-DB');
+		} else {
+			setAttr( charCS, classLevels[classIndex][0], newClass );
+			setAttr( charCS, classLevels[classIndex][1], curLevel );
+			setAttr( charCS, classMap[sheetIndex][0], newClass );
+		}
+	};
 	
+	/*
+	 * Update a creature attack field with GM-supplied data
+	 */
+	 
+	const handleAttkUpdate = function( args, senderId ) {
+		
+		const cmd = args[0],
+			  tokenID = args[1],
+			  attkNo = args[2],
+			  values = args.slice(3).join(),
+			  charCS = getCharacter(tokenID);
+
+		switch (String(attkNo)) {
+		case '1': setAttr( charCS, fields.Monster_dmg1, values ); break;
+		case '2': setAttr( charCS, fields.Monster_dmg2, values ); break;
+		case '3': setAttr( charCS, fields.Monster_dmg3, values ); break;
+		}
+		handleEncodeCreature( args, senderId );
+		return;
+	};
+	
+	/*
+	 * Encode a character sheet as a "Drag & Drop" creature
+	 * in a custom database.
+	 */
+	 
+	const handleEncodeCreature = function( args, senderId ) {	// indexOf
+		
+		const cmd = args[0],
+			  tokenID = args[1],
+			  attkNo = args[2],
+			  values = args.slice(3),
+			  charCS = getCharacter(tokenID);
+			  
+//		log('handleEncodeCreature: at start, args = '+args+', values = '+values);
+			  
+		const classFields = {
+			specAttk:	['spattk',fields.Monster_spAttk],
+			specDef:	['spdef',fields.Monster_spDef],
+			monMR:		['mr',fields.Monster_mr],
+			alignment:	['align',fields.Alignment],
+			race:		['race',fields.Race],
+		};	
+
+		const creatureFields = {
+			monInt:		['int',fields.Monster_int],
+			monAC:		['cac',fields.MonsterAC],
+			monMove:	['mov',fields.Monster_mov],
+			monHD:		['hd',fields.Monster_hitDice],
+			monExtra:	['hdx',fields.Monster_hpExtra],
+			monReroll:	['hdr',fields.Monster_hdReroll],
+			monThac0:	['thac0',fields.MonsterThac0],
+			monDmg1:	['attk1',fields.Monster_dmg1],
+			monDmg2:	['attk2',fields.Monster_dmg2],
+			monDmg3:	['attk3',fields.Monster_dmg3],
+			monSize:	['size',fields.Monster_size],
+			monSpeed:	['sp',fields.Monster_speed],
+			monRegen:	['regen',fields.Regenerate],
+			monTreasure:['tr',fields.Monster_treasure],
+		};
+		
+		const clTable = {
+			warrior:	'F',
+			wizard:		'MU',
+			priest:		'PR',
+			rogue:		'RO',
+			psion:		'PS',
+			creature:	'F',
+		};
+		
+		const checkAttk = function( charCS, attkNo, attk, defTxt='Claw', defType='S' ) {
+			let attkData = String(attrLookup( charCS, attk )),
+				dmg = '1d6', txt = defTxt;
+			if (!attkData) return true;
+			attkData = attkData.split(',');
+//			log('checkAttk: attkNo '+attkNo+' = attkData ['+attkData+']');
+			if (/\d+d\d+/i.test(attkData[0])) {
+				dmg = attkData[0];
+				txt = attkData[1] || defTxt;
+			} else if (/\d+d\d+/i.test(attkData[1])) {
+				dmg = attkData[1];
+				txt = attkData[0] || defTxt;
+			}
+			const speed = attkData[2] || '0';
+			const type = attkData[3] || defType;
+			const content = '&{template:'+fields.menuTemplate+'}{{title=Creature Attack '+attkNo+'}}'
+						  + '{{desc=Check these details for creature attack '+attkNo+' and use the edit links as required.\n'
+						  + 'Attack name = '+txt+' _Edit_(!cmd --button '+BT.EDITATTK_NAME+'|'+tokenID+'|'+attkNo+'|'+dmg+'|?{Enter text for attack '+attkNo+'|'+txt+'}|'+speed+'|'+type+')\n'
+						  + 'Attack damage = '+dmg+' _Edit_(!cmd --button '+BT.EDITATTK_DMG+'|'+tokenID+'|'+attkNo+'|?{Enter dice roll for attack '+attkNo+'|'+dmg+'}|'+txt+'|'+speed+'|'+type+')\n'
+						  + 'Attack speed = '+speed+' _Edit_(!cmd --button '+BT.EDITATTK_SPEED+'|'+tokenID+'|'+attkNo+'|'+dmg+'|'+txt+'|?{Enter speed for attack '+attkNo+'|'+speed+'}|'+type+')\n'
+						  + 'Attack type = '+(type === 'P' ? 'Piercing' : (type === 'B' ? 'Bludgeoning' : (type === 'S' ? 'Slashing' : 'Unknown')))+' _Edit_(!cmd --button '+BT.EDITATTK_TYPE+'|'+tokenID+'|'+attkNo+'|'+dmg+'|'+txt+'|'+speed+'|?{Enter type for attack '+attkNo+'|Slashing,S|Piercing,P|Bludgeoning,B})\n'
+						  + '[Confirm](!cmd --button '+BT.EDITATTK_CONFIRM+'|'+tokenID+'|'+attkNo+'|'+dmg+'|'+txt+'|'+speed+'|'+type+')}}';
+			sendFeedback(content);
+			return false;
+		};
+		
+		const creature = charCS.get('name'),
+			  specs = '['+creature+',CreatureRace,0H,Creature]';
+		
+		if (cmd == BT.EDITATTK_CONFIRM) {
+			switch (String(attkNo)) {
+			case '1': attacks.attk1 = values; break;
+			case '2': attacks.attk2 = values; break;
+			case '3': attacks.attk3 = values; break;
+			default: log('Invalid attack number '+attkNo);
+			};
+//			log('handleEncodeCreature: attack '+attkNo+' confirmed, values = '+values+', attacks[attk'+attkNo+'] = '+attacks['attk'+attkNo]);
+		};
+		
+		let attkMsg = [];
+		if (!attacks.attk1) {if (!(attacks.attk1 = checkAttk( charCS, 1, fields.Monster_dmg1, 'Right Claw', 'S' ))) return;};
+		if (!attacks.attk2) {if (!(attacks.attk2 = checkAttk( charCS, 2, fields.Monster_dmg2, 'Left Claw', 'S' ))) return;};
+		if (!attacks.attk3) {if (!(attacks.attk3 = checkAttk( charCS, 3, fields.Monster_dmg3, 'Bite', 'P' ))) return;};
+		
+		if (attacks.attk1 && attacks.attk1 !== true) attkMsg.push(attacks.attk1[1]+' doing '+attacks.attk1[0]+' damage');
+		if (attacks.attk2 && attacks.attk2 !== true) attkMsg.push(attacks.attk2[1]+' doing '+attacks.attk2[0]+' damage');
+		if (attacks.attk3 && attacks.attk3 !== true) attkMsg.push(attacks.attk3[1]+' doing '+attacks.attk3[0]+' damage');
+
+		const classes = classObjects( charCS, senderId );
+		
+		let attrData = [],
+			classData = [],
+			levelData = [];
+		_.each( creatureFields, v => attrData.push( v[0]+'='+attrLookup( charCS, v[1] ) ));
+		_.each( classes, c => {
+			if (c.base.dbName() != 'creature') {
+				classData.push(clTable[c.base]+':'+c.name);
+				levelData.push(c.level);
+			}
+		});
+		if (classData && classData.length) {
+			attrData.push('cl='+classData.join('/'));
+			attrData.push('lv='+levelData.join('/'));
+		};
+		
+
+		let creatureData = [('w:'+creature),('cattr:'+attrData.join('|').replace(/,/g,':'))];
+		_.each( classFields, v => creatureData.push( v[0]+':'+attrLookup( charCS, v[1] ) ));
+		
+		let turnData = attrLookup( charCS, fields.Monster_isTurnable ),
+			undeadHDadj = 0;
+		if (turnData && turnData.length) {
+			if (!/:[-\+]\d+/i.test(turnData)) {
+				turnData = 'u:+0';
+			} else {
+				undeadHDadj = turnData.match(/:([-\+]\d+)/i)[1];
+				turnData = 'u:'+undeadHDadj;
+			};
+			creatureData.push(turnData);
+		};
+		
+		const Proficiencies = getTable( charCS, fieldGroups.WPROF );
+		let profArray = [],
+			name, expert, special, master;
+		for (let row=0; row<Proficiencies.sortKeys.length; row++) {
+			name = Proficiencies.tableLookup( fields.WP_name, row );
+			expert = Proficiencies.tableLookup( fields.WP_expert, row );
+			special = Proficiencies.tableLookup( fields.WP_specialist, row );
+			master = Proficiencies.tableLookup( fields.WP_mastery, row );
+			profArray.push( [name,expert,special,master] );
+		};
+		
+		const Items = getTableGroup( charCS, fieldGroups.MI );
+		let itemArray = [],
+			qty, prof;
+		for (const table in Items) {
+			const prefix = Items[table].fieldGroup;
+			for (let row=0; row<Items[table].sortKeys.length; row++) {
+				name = Items[table].tableLookup( fields[prefix+'trueName'], row );
+//				log('handleEncodeCreature: name = '+name+', !name.dbName() = '+!name.dbName()+', normal name = '+Items[table].tableLookup( fields[prefix+'name'], row ));
+				if (!(name.dbName()) || !(name.dbName().length)) name = Items[table].tableLookup( fields[prefix+'name'], row ); 
+				qty = Items[table].tableLookup( fields[prefix+'trueQty'], row );
+				prof = profArray.find( (p) => p[0].dbName() == name.dbName() );
+				prof = (_.isUndefined(prof)) ? '' : (prof[3] != 0 ? '<Mastery' : (prof[2] != 0 ? '<Specialist' : (prof[1] == 0 ? '<Not' : '')));
+				itemArray.push(name+':'+qty+prof);
+			};
+		};
+		
+		const spellArray = {
+				mu:[],
+				pr:[],
+				pw:[],
+		};
+		let spells = '';
+		for (const level of spellLevels.mu) {
+			if (String(level.base) != 0) {
+				spells = (attrLookup( charCS, [fields.MUSpellbook[0]+level.book,fields.MUSpellbook[1]] ) || '').trim();
+				if (spells.length) spellArray.mu.push(spells);
+			}
+		};
+		for (const level of spellLevels.pr) {
+			if (String(level.base) != 0) {
+				spells = (attrLookup( charCS, [fields.PRSpellbook[0]+level.book,fields.PRSpellbook[1]] ) || '').trim();
+				if (spells.length) spellArray.pr.push(spells);
+			}
+		};
+		for (const level of spellLevels.pw) {
+			if (String(level.base) != 0) {
+				spells = (attrLookup( charCS, [fields.Spellbook[0]+level.book,fields.Spellbook[1]] ) || '').trim();
+				if (spells.length) spellArray.pw.push(spells);
+			}
+		};
+		
+		if (itemArray.length || spellArray.mu.length || spellArray.pr.length || spellArray.pw.length) creatureData.push('ns:1');
+		creatureData = '['+creatureData.join(',')+']';
+		if (itemArray.length) creatureData += ',[cl:MI,items:'+itemArray.join('|')+']';
+		for (let level=0; level<spellArray.mu.length; level++) {
+			if (spellArray.mu[level] && spellArray.mu[level].length) creatureData += '[cl:MU,lv:'+(level+1)+',w:'+spellArray.mu[level]+']';
+		}
+		for (let level=0; level<spellArray.pr.length; level++) {
+			if (spellArray.pr[level] && spellArray.pr[level].length) creatureData += '[cl:PR,lv:'+(level+1)+',w:'+spellArray.pr[level]+']';
+		}
+		for (let level=0; level<spellArray.pw.length; level++) {
+			if (spellArray.pw[level] && spellArray.pw[level].length) creatureData += '[cl:PW,w:'+spellArray.pr[level]+']';
+		}
+		
+		let creatureBio = '';
+			charCS.get('bio', b => creatureBio = b || '');
+		const endBio = creatureBio.indexOf('~~~ Place your own text above this line ~~~');
+		creatureBio = endBio >= 0 ? creatureBio.slice(0,endBio) : creatureBio;
+		
+		let specAttk = (attrLookup( charCS, classFields.specAttk[1] ) || '').trim(),
+			specDef = (attrLookup( charCS, classFields.specDef[1] ) || '').trim(),
+			regenerate = (attrLookup( charCS, creatureFields.monRegen[1] ) || ''),
+			spellCasting = [];
+		if (spellArray.mu.length) spellCasting.push('Wizard');
+		if (spellArray.pr.length) spellCasting.push('Priest');
+		
+		let macro = '&{template:'+fields.defaultTemplate+'}{{title='+creature+'}}Specs='+specs
+			  + '{{subtitle=Creature}}RaceData='+creatureData
+			  + '{{Section=**Attributes**}}{{Intelligence='+attrLookup(charCS,fields.Monster_int)+'}}{{AC='+attrLookup(charCS,fields.MonsterAC)+'}}{{Alignment='+attrLookup(charCS,fields.Alignment)+'}}'
+			  + '{{Move='+attrLookup(charCS,fields.Monster_mov)+'}}{{Hit Dice='+attrLookup(charCS,fields.Monster_hitDice)+'+'+attrLookup(charCS,fields.Monster_hpExtra)+' HD}}'
+			  + '{{THAC0='+attrLookup(charCS,fields.MonsterThac0)+'}}{{Attacks='+attkMsg.join('\n')+'}}{{Size='+attrLookup(charCS,fields.Monster_size)+'}}'
+			  + ((turnData && turnData.length) ? ('{{Undead=An undead creature turnable as '+((parseInt(attrLookup(charCS,fields.Monster_hitDice))||1)+parseInt(undeadHDadj))+'HD}}') : '')
+			  + '{{Section2=**Powers**}}{{Section3='+(spellArray.pw.length ? spellArray.pw.join(', ') : 'None')+'}}'
+			  + '{{Section4=**Special Advantages**}}'
+			  + ((spellCasting.length) ? ('{{Spell casting='+spellCasting.join(' and ')+' spells}}') : '')
+			  + ((specAttk) ? ('{{Special Attacks='+specAttk+'}}') : '')
+			  + ((specDef) ? ('{{Special Defences='+specDef+'}}') : '')
+			  + ((regenerate>0) ? ('{{Regenerate=Regenerates at '+regenerate+'HP per round (depending on granted regenerate power)}}') : '')
+			  + ((!spellCasting.length && !specAttk.length && !specDef.length) ? '{{Section5=None}}' : '')
+			  + '{{Section6=**Special Disadvantages**}}{{Section7=Unknown}}'
+			  + '{{Section9=**Description**}}{{desc8='+creatureBio+'}}';
+		
+		let creatureDB = findObjs({type:'character',name:'Race-DB-Custom-Creatures'});
+		if (_.isUndefined(creatureDB) || !creatureDB.length) {
+			creatureDB = createObj('character',{name:'Race-DB-Custom-Creatures'});
+		} else {
+			creatureDB = creatureDB[0];
+		};
+		
+		setAbility( creatureDB, creature, macro );
+		sendFeedback(macro);
+		sendAPI( fields.magicMaster+' --check-db Race-DB-Custom-Creatures', senderId );
+		return;
+	};
+
 // ------------------------------------------------------------- Command Action Functions ---------------------------------------------
 
 	/**
 	 * Show help message
 	 */ 
 
-	var showHelp = function() {
-		var handoutIDs = getHandoutIDs();
-		var content = '&{template:'+fields.defaultTemplate+'}{{title=CommandMaster Help}}{{CommandMaster Help=For help on using CommandMaster, and the !cmd commands, [**Click Here**]('+fields.journalURL+handoutIDs.CommandMasterHelp+')}}{{Class Database=For help on using and adding to the Class Database, [**Click Here**]('+fields.journalURL+handoutIDs.ClassRaceDatabaseHelp+')}}{{Character Sheet Setup=For help on setting up character sheets for use with RPGMaster APIs, [**Click Here**]('+fields.journalURL+handoutIDs.RPGMasterCharSheetSetup+')}}{{RPGMaster Templates=For help using RPGMaster Roll Templates, [**Click Here**]('+fields.journalURL+handoutIDs.RPGMasterLibraryHelp+')}}';
+	const showHelp = function() {
+		const handoutIDs = getHandoutIDs();
+		const content = '&{template:'+fields.menuTemplate+'}{{title=CommandMaster Help}}{{CommandMaster Help=For help on using CommandMaster, and the !cmd commands, [**Click Here**]('+fields.journalURL+handoutIDs.CommandMasterHelp+')}}{{Class Database=For help on using and adding to the Class Database, [**Click Here**]('+fields.journalURL+handoutIDs.ClassRaceDatabaseHelp+')}}{{Character Sheet Setup=For help on setting up character sheets for use with RPGMaster APIs, [**Click Here**]('+fields.journalURL+handoutIDs.RPGMasterCharSheetSetup+')}}{{RPGMaster Templates=For help using RPGMaster Roll Templates, [**Click Here**]('+fields.journalURL+handoutIDs.RPGMasterLibraryHelp+')}}';
 
 		sendFeedback(content,flags.feedbackName,flags.feedbackImg); 
 	};
@@ -4424,19 +5859,19 @@ var CommandMaster = (function() {
 			parseStoredCmds( state.CommandMaster.cmds );
 		}
 	
-		var args = argStr.split('|');
+		let args = argStr.split('|');
 		if (!args || args.length < 4) {
-			sendDebug('doRegistration: Invalid number of arguments');
 			sendError('Invalid CommandMaster syntax');
 			return;
 		};
 		
-		var action = args.shift(),
+		const action = args.shift(),
 			desc = args.shift(),
 			api = args.shift(),
 			cmd = args.shift(),
-			newParams = args.join('|').replace(/%%/g,'|'),
-			cmdObj = [];
+			newParams = args.join('|').replace(/%%/g,'|');
+			
+		let	cmdObj = [];
 
 		registeredAPI[api] = true;
 
@@ -4485,42 +5920,46 @@ var CommandMaster = (function() {
 	 
 	var doInitialise = function(senderID) {
 		
-		var macro, newMacro, player;
+		let macro, newMacro;
 
 		macro = findObjs({ type: 'macro', name: 'Maint-Menu'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Maint-Menu',action:'!init --maint',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'Token-setup'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Token-setup',action:'!cmd --abilities',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'Add-Items'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Add-Items',action:'!magic --gm-edit-mi @{selected|token_id}',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'End-of-Day'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'End-of-Day',action:'!init --end-of-day',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'Initiative-menu'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Initiative-menu',action:'!init --init',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'Check-tracker'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Check-tracker',action:'!init --check-tracker',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'Config-RPGM'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Config-RPGM',action:'!magic --config',playerid:senderID});
 		}
 		macro = findObjs({ type: 'macro', name: 'Reset-Chest'},{caseInsensitive:true});
-		if (!macro || !macro.length || !macro[0]) {
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
 			newMacro = createObj('macro',{name:'Reset-Chest',action:'%{selected|Reset}',playerid:senderID});
 		}
+		macro = findObjs({ type: 'macro', name: 'Dis/Advantage'},{caseInsensitive:true});
+		if (!macro || !macro.length || _.isUndefined(macro[0])) {
+			newMacro = createObj('macro',{name:'Dis/Advantage',action:'!attk --advantage @{selected|token_id}',playerid:senderID});
+		}
 		if (!!newMacro) {
-			player = findObjs({ type: 'player', id: senderID });
+			const player = findObjs({ type: 'player', id: senderID });
 			if (player && player[0]) {
 				player[0].set('showmacrobar',true);
 			} else {
@@ -4532,14 +5971,32 @@ var CommandMaster = (function() {
 	}
 
 	/*
+	 * Present a menu from which the GM can give a 
+	 * trapped / locked container new images to use
+	 */
+	 
+	const doChangeImages = function( args, selected, senderId ) {
+		
+		if (!args) args = [];
+		if (!args[0] && selected && selected.length) {
+			args[0] = selected[0]._id;
+		};
+		if (!getCharacter(args[0])) {
+			sendError( 'Invalid token selected for setting the '+imgType+' image for a trapped / locked container', msg_orig[senderId] );
+		} else {
+			makeChangeImagesMenu( args, senderId );
+		};
+		return;
+	}
+	
+	/*
 	 * Display a menu of ability button options
 	 */
  
-	var doAbilityMenu = function(args, selected, senderId) {
+	const doAbilityMenu = function(args, selected, senderId) {
 		
 		if (!selected || !selected.length) return;
-		var tokenID = selected[0]._id,
-			charCS = getCharacter(tokenID);
+		const charCS = getCharacter(selected[0]._id);
 			
 		if (!charCS) {
 			sendError('The selected token does not represent a character sheet',msg_orig[senderId]);
@@ -4562,7 +6019,7 @@ var CommandMaster = (function() {
 	 * selected characters
 	 */
  
-	var doAddSpells = function(args, selected, senderId) {
+	const doAddSpells = function(args, selected, senderId) {
 		
 		if (!selected || !selected.length) {
 			sendError('No tokens selected');
@@ -4580,11 +6037,11 @@ var CommandMaster = (function() {
 	 * Set a weapon proficiency to a specified level
 	 */
 	
-	var doSetProf = function(args, selected) {
-		if (!selected || !selected.length) {
+	const doSetProf = function(args, selected, senderId) {
+		if ((!args[4] || !args[4].length) && (!selected || !selected.length)) {
 			sendError('No tokens selected');
 		} else {
-			handleAddProf(args, selected);
+			handleAddProf(args, selected, senderId);
 		}
 		return;
 	}
@@ -4593,11 +6050,11 @@ var CommandMaster = (function() {
 	 * Set all owned weapons proficiency as proficient
 	 */
 	
-	var doSetAllProf = function(args, selected, senderId) {
-		if (!selected || !selected.length) {
+	const doSetAllProf = function(args, selected, senderId) {
+		if ((!args[0] || !args[0].length) && (!selected || !selected.length)) {
 			sendError('No tokens selected');
 		} else {
-			handleAddAllProfs(args, selected,senderId);
+			handleAddAllProfs(args,selected,senderId);
 		}
 		return;
 	}
@@ -4607,7 +6064,7 @@ var CommandMaster = (function() {
 	 * add to the selected characterSet
 	 */
 	 
-	var doAddProfs = function(args, selected, senderId) {
+	const doAddProfs = function(args, selected, senderId) {
 		if (!selected || !selected.length) {
 			sendError('No tokens selected');
 		} else {
@@ -4623,9 +6080,8 @@ var CommandMaster = (function() {
 	 * to all abilities without asking.
 	 */
 
-	var doEditAbilities = function(args) {
+	const doEditAbilities = function(args) {
 		if (!args || args.length < 2) {
-			sendDebug('doEditAbilities: Invalid number of arguments');
 			sendError('Invalid CommandMaster syntax');
 			return;
 		};
@@ -4642,6 +6098,16 @@ var CommandMaster = (function() {
 	}
 	
 	/*
+	 * Restock the items held by a charater, generally used to restock
+	 * a retailer when doing a Rest.
+	 */
+	 
+	const doRestock = function( args, selected, senderId ) {
+		
+		handleDoRestock( args, selected, senderId );
+	};
+	
+	/*
 	 * Check all Character Sheets to assess if a PC, NPC, or Creature, and 
 	 * whether DM or Player controlled.  Provide the DM with lists of the 
 	 * analysis & the options to correct errors.
@@ -4650,13 +6116,15 @@ var CommandMaster = (function() {
 	async function doCheckCharSetup(senderId) {
 		
 		try {
-			var dmCtrl			= [],
+			let dmCtrl			= [],
 				playerCtrl		= [],
 				allCtrl			= [],
 				playerCreature	= [],
-				content = '',
-				players = [],
-				makeButton = function( text, cmd, selected=false ) {
+				content			= '',
+				players 		= [],
+				name, level, creature, pc, allPlayers, player;
+
+			const makeButton = function( text, cmd, selected=false ) {
 							return ((selected ? ('<span style='+design.selected_button+'>') : '[')
 								+ text
 								+ (selected ? '</span>' : (']('+cmd+')')));
@@ -4668,13 +6136,13 @@ var CommandMaster = (function() {
 					return;
 				}
 				if (obj.get('type') != 'character') return false;
-				let name = obj.get('name');
-				let level = characterLevel(obj);
+				name = obj.get('name');
+				level = characterLevel(obj);
 				if (!level) return;
-				let creature = !!parseInt((attrLookup( obj, fields.Monster_hitDice ) || 0),10);
-				let pc = obj.get('controlledby').split(',');
-				let allPlayers = pc.includes('all');
-				let player = pc && (pc.length > 1 || pc[0].length);
+				creature = !!parseInt((attrLookup( obj, fields.Monster_hitDice ) || 0),10);
+				pc = obj.get('controlledby').split(',');
+				allPlayers = pc.includes('all');
+				player = pc && (pc.length > 1 || pc[0].length);
 				if (!player) dmCtrl.push([name,obj.id]);
 				if (!creature && player && !allPlayers) playerCtrl.push([name,obj.id]);
 				if (allPlayers) allCtrl.push([name,obj.id]);
@@ -4682,12 +6150,12 @@ var CommandMaster = (function() {
 			});
 			players.push('All,all');
 			
-			content = '&{template:'+fields.defaultTemplate+'}{{name=Character Check}}'
+			content = '&{template:'+fields.menuTemplate+'}{{name=Character Check}}'
 					+ '{{=Listed below are the PC, NPC & Creature Character Sheets in this Campaign, and who controls them.\n'
 					+ 'Only Character Sheets with a Character Class, Level or Monster Hit Dice are displayed.\n'
 					+ 'Review and correct any using the buttons provided}}'
 					+ '{{DM controlled=If wrong, click to add a Player to control.\n';
-			_.each( dmCtrl, name => content += makeButton(name[0],'!cmd --button '+BT.PLAYER_CTRL+'|'+name[1]+'|&#63;{Which Player should control '+name[0]+'?|'+players.join('|')+'}'));
+			_.each( dmCtrl.sort( (a,b) => {return (a[0].toLowerCase() === b[0].toLowerCase()) ? 0 : (a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1 );}), name => content += makeButton(name[0],'!cmd --button '+BT.PLAYER_CTRL+'|'+name[1]+'|&#63;{Which Player should control '+name[0]+'?|'+players.join('|')+'}'));
 			content +='}}{{Player controlled PCs & NPCs=If wrong, click to make DM controlled\n';
 			_.each( playerCtrl, name => content += makeButton(name[0],'!cmd --button '+BT.CLEAR_CTRL+'|'+name[1]));
 			content +='}}{{Player controlled creatures=If wrong, click to make DM controlled.\n';
@@ -4709,11 +6177,9 @@ var CommandMaster = (function() {
 	 * review and/or change those shown
 	 */
 
-	var doChooseClass = function(args, selected, senderId, isGM) {
+	const doChooseClass = function(args, selected, senderId, isGM) {
 		
-		var curToken = getObj('graphic',args[0]);
-		
-		if (curToken) {
+		if (getObj('graphic',args[0])) {
 			selected = [{_id:args[0]}]
 		}
 		makeClassMenu(args,selected,senderId,isGM);
@@ -4724,11 +6190,11 @@ var CommandMaster = (function() {
 	 * Reset a chest to its original closed condition
 	 */
 	 
-	var doResetChest = function(args, selected, senderId, isGM) {
+	const doResetChest = function(args, selected, senderId, isGM) {
 		
-		var tokenID = args[0],
-			chestToken = getObj('graphic',tokenID),
-			chestCS = getCharacter(tokenID);
+		const tokenID = args[0],
+			  chestToken = getObj('graphic',tokenID),
+			  chestCS = getCharacter(tokenID);
 			
 		if (!chestCS) {
 			sendError('The token you requested to reset is not a valid container',msg_orig[senderId]);
@@ -4736,10 +6202,10 @@ var CommandMaster = (function() {
 		}
 		handleClassSelection( [BT.CONTAINER,'','',tokenID], selected, senderId, isGM );
 
-		let defImg = design.closed_img.split('|'),
-			img = attrLookup(chestCS,fields.Token_closedImg) || defImg[0],
-			width = attrLookup(chestCS,fields.Token_closedImgW) || defImg[1] || 70,
-			height = attrLookup(chestCS,fields.Token_closedImgH) || defImg[2] || width;
+		const defImg = design.closed_img.split('|'),
+			  img = attrLookup(chestCS,fields.Token_closedImg) || defImg[0],
+			  width = attrLookup(chestCS,fields.Token_closedImgW) || defImg[1] || 70,
+			  height = attrLookup(chestCS,fields.Token_closedImgH) || defImg[2] || width;
 
 		if (chestToken) {
 			chestToken.set('width',parseInt(width));
@@ -4747,34 +6213,51 @@ var CommandMaster = (function() {
 			chestToken.set('imgsrc',getCleanImgsrc(img) );
 		}
 		setAttr(chestCS,fields.ItemContainerType,4);
-		sendWait(senderId,0);
+		sendWait(senderId,0,'Cmd doResetChest');
 		return;
 	}
 	
 	/*
-	 * Present a menu from which the GM can give a 
-	 * trapped / locked container new images to use
+	 * Copy an image from one token to another
 	 */
 	 
-	var doChangeImages = function( args, selected, senderId ) {
+	const doCopyImage = function( args, selected, senderId ) {
 		
 		if (!args) args = [];
-		if (!args[0] && selected && selected.length) {
-			args[0] = selected[0]._id;
-		};
-		if (!getCharacter(args[0])) {
-			sendError( 'Invalid token selected for setting the '+imgType+' image for a trapped / locked container', msg_orig[senderId] );
-		} else {
-			makeChangeImagesMenu( args, senderId );
-		};
+		
+		let toObj, fromObj,
+			fromID = (args[1] || ((selected && selected.length) ? selected[0]._id : undefined));
+		
+		if (args[0] && fromID) {
+			toObj = getObj('graphic',args[0]);
+			fromObj = getObj('graphic',fromID);
+		}
+		if (!fromObj || !toObj) {
+			sendFeedback( '&{template:'+fields.warningTemplate+'}{{name=Invalid token(s) selected for token image copy}}{{desc=Select the token to receive the new image, use the "Token Setup" command, select the token to take the image from, and then execute the copy command.}}');
+			return;
+		}
+		
+		const fromImg = fromObj.get('imgsrc').toLowerCase();
+		if (fromImg.includes('marketplace')) {
+			sendFeedback(messages.imgMsg);
+			return;
+		}
+		toObj.set('imgsrc',getCleanImgsrc(fromObj.get('imgsrc')));
+		toObj.set('width',fromObj.get('width'));
+		toObj.set('height',fromObj.get('height'));
+		
+		const charCS = getCharacter(args[0]);
+		if (charCS) {
+			setDefaultTokenForCharacter( charCS, toObj );
+		}
 		return;
-	}
-	
+	};
+
 	/*
 	 * Display a menu of token bar management buttons
 	 */
 	 
-	var doManageTokenBars = function( args ) {
+	const doManageTokenBars = function( args ) {
 		makeMngTokenBarsMenu( args );
 	}
 	
@@ -4783,15 +6266,14 @@ var CommandMaster = (function() {
 	 * to a format suitable for use with the APIs
 	 */
 	 
-	var doConvertSpells = function( args, selected, senderId ) {
+	const doConvertSpells = function( args, selected, senderId ) {
 		
 		if (!args) args = [];
 		if (!args[0] && selected && selected.length) {
 			args[0] = selected[0]._id;
 		}
-		var tokenID = args[0],
-			doIt = (args[1] || '') === 'true',
-			charCS = getCharacter(tokenID);
+		const charCS = getCharacter(args[0]),
+			  doIt = (args[1] || '') === 'true';
 			
 		if (!charCS) {
 			sendFeedback( '&{template:'+warningTemplate+'}{{name=Invalid Token}}{{desc=No token selected or the token does not have an associated Character Sheet}}' );
@@ -4801,6 +6283,7 @@ var CommandMaster = (function() {
 			sendFeedback(messages.convMsg + '{{Section2=Do you wish to continue?\n[Yes Please](!cmd --conv-spells '+args[0]+'|true) or [No I don\'t want to do this!](!cmd --abilities)}}');
 		} else {
 //			sendFeedback( messages.waitMsg );
+			updateClassLevel( charCS );
 			setTimeout( () => {
 				spells2Convert( args, selected );
 				makeConvertSpellsMenu( [], selected, senderId );
@@ -4813,24 +6296,28 @@ var CommandMaster = (function() {
 	 * to a format suitable for use with the APIs
 	 */
 	 
-	var doConvertItems = function( args, selected, senderId ) {
+	const doConvertItems = function( args, selected = [], senderId ) {
 		
 		if (!args) args = [];
 		if (!args[0] && selected && selected.length) {
 			args[0] = selected[0]._id;
 		}
-		var tokenID = args[0],
-			doIt = (args[1] || '') === 'true',
-			charCS = getCharacter(tokenID);
+		const tokenID = args[0],
+			  doIt = (args[1] || '') === 'true',
+			  charCS = getCharacter(tokenID);
 			
 		if (!charCS) {
 			sendFeedback( '&{template:'+warningTemplate+'}{{name=Invalid Token}}{{desc=No token selected or the token does not have an associated Character Sheet}}' );
 			return;
 		}
+		if (!selected || !selected.length) {
+			selected[0] = {_id:tokenID};
+		}
 		if (!doIt) {
 			sendFeedback(messages.convMsg + '{{Section2=Do you wish to continue?\n[Yes Please](!cmd --conv-items '+args[0]+'|true) or [No I don\'t want to do this!](!cmd --abilities)}}');
 		} else {
 //			sendFeedback( messages.waitMsg );
+			updateClassLevel( charCS );
 			setTimeout( () => {
 				makeConvertItemsMenu( [], selected, senderId );
 			}, 50);
@@ -4838,18 +6325,72 @@ var CommandMaster = (function() {
 	};
 	
 	/*
+	 * Handle a command to add treasure as specified by the DMG 
+	 * treasure tables to a character sheet
+	 */
+	 
+	const doAllocateTreasure = function( args, selected = [], senderId ) {
+		
+		if (!args) args = [];
+		if (!args[0] && selected && selected.length) {
+			args[0] = selected[0]._id;
+		}
+		const tokenID = args[0],
+			  treasureTypes = args[1] || '',
+			  multiplier = parseInt(args[2]) || 1,
+			  retMenu = args[3] || '',
+			  charCS = getCharacter(tokenID);
+		let	allocatedTreasure = args[4] || '';
+			
+		if (!charCS) {
+			sendError( 'No token selected or the selected token does not represent a valid character sheet.' );
+			return;
+		}
+		if (treasureTypes) {
+			allocatedTreasure = handleTreasureTables( charCS, selected[0], senderId, treasureTypes, multiplier );
+		};
+		makeAddTreasure( tokenID, charCS, retMenu, allocatedTreasure, senderId );
+	};
+	
+	/*
+	 * Respond to a command to encode a character sheet and add 
+	 * it to the Creature database in a custom db file.
+	 */
+	 
+	const doEncodeCreature = function( args, selected, senderId ) {
+		
+		if (!args) args = [];
+		if (!args[0] && selected && selected.length) {
+			args[0] = selected[0]._id;
+		}
+		const tokenID = args[0],
+			  charCS = getCharacter(tokenID);
+		
+		if (!charCS) {
+			sendError( 'No token selected or the selected token does not represent a valid character sheet.' );
+			return;
+		}
+		
+		attacks.attk1 = false;
+		attacks.attk2 = false;
+		attacks.attk3 = false;
+		args.unshift('');
+		handleEncodeCreature( args, senderId );
+		return;
+	};
+	
+	/*
 	 * Handle a button press, and redirect to the correct handler
 	 */
 
-	var doButton = function( args, isGM, selected, senderId ) {
-
-	if (! args || args.length < 1) {
-			sendDebug('doButton: Invalid number of arguments');
+	const doButton = function( args, isGM, selected, senderId ) {
+		
+		if (! args || args.length < 1) {
 			sendError('Invalid CommandMaster syntax');
 			return;
 		};
 		
-		var	handler = args[0];
+		const handler = args[0];
 			
 		switch (handler.toUpperCase()) {
 
@@ -4940,9 +6481,13 @@ var CommandMaster = (function() {
 		case BT.LEVEL_P:
 		case BT.LEVEL_R:
 		case BT.LEVEL_PSI:
+		case BT.NPC:
 		case BT.RACE:
+		case BT.SERVICE:
 		case BT.CREATURE:
 		case BT.CONTAINER:
+		case BT.CREATURE_CKD:
+		case BT.CONTAINER_CKD:
 		case BT.RESET_CONTAINER:
 		
 			handleClassSelection( args, selected, senderId, isGM );
@@ -4960,6 +6505,12 @@ var CommandMaster = (function() {
 			makeClassReviewDialogue( args, selected, isGM );
 			break;
 			
+		case BT.SET_CLASS:
+		case BT.SET_CLASS_TYPE:
+		
+			handleConvertClass( args, selected, senderId );
+			break;
+			
 		case BT.TOKEN_IMG:
 		
 			handleChangeImages( args, selected, senderId );
@@ -4973,7 +6524,7 @@ var CommandMaster = (function() {
 			
 		case BT.STOREITEM:
 		
-			convertItems( args );
+			doConvertItems( args );
 			break;
 			
 		case BT.SPELLCONV_MENU:
@@ -4993,6 +6544,7 @@ var CommandMaster = (function() {
 		case BT.FROMITEM:
 		case BT.TOITEM:
 		case BT.STORE_ITEM:
+		case BT.SORT_ITEMS:
 		
 			makeConvertItemsMenu( args, selected, senderId );
 			break;
@@ -5000,6 +6552,15 @@ var CommandMaster = (function() {
 		case BT.REVIEW_ITEM:
 		
 			handleConvItemReview( args );
+			break;
+			
+		case BT.EDITATTK_DMG:
+		case BT.EDITATTK_NAME:
+		case BT.EDITATTK_TYPE:
+		case BT.EDITATTK_SPEED:
+		case BT.EDITATTK_CONFIRM:
+		
+			handleAttkUpdate( args, senderId );
 			break;
 			
 		case 'MUSPELLS':
@@ -5046,19 +6607,18 @@ var CommandMaster = (function() {
 			break;
 			
 		default :
-			sendDebug('doButton: Invalid button type');
 			sendError('Invalid CommandMaster syntax');
 		};
 
 	};
-	
+
 /* ------------------------------------- Handle handshakes -------------------------------- */
 	 
 	/**
 	 * Handle a database indexing handshake
 	 **/
 	 
-	var doIndexDB = function( args ) {
+	const doIndexDB = function( args ) {
 		
 		apiDBs[args[0]] = true;
 		updateDBindex();
@@ -5069,12 +6629,12 @@ var CommandMaster = (function() {
 	 * Handle handshake request
 	 **/
 	 
-	var doHsQueryResponse = function(args) {
+	const doHsQueryResponse = function(args) {
 		if (!args) return;
-		var from = args[0] || '',
-			func = args[1] || '',
-			funcTrue = ['initialise','abilities','add-spells','add-profs','set-prof','set-all-prof','register','edit','debug','help'].includes(func.toLowerCase()),
-			cmd = '!'+from+' --hsr cmd'+((func && func.length) ? ('|'+func+'|'+funcTrue) : '');
+		const from = args[0] || '',
+			  func = args[1] || '',
+			  funcTrue = ['initialise','abilities','add-spells','add-profs','set-prof','set-all-prof','register','edit','debug','help'].includes(func.toLowerCase()),
+			  cmd = '!'+from+' --nowaitmsg --hsr cmd'+((func && func.length) ? ('|'+func+'|'+funcTrue) : '');
 			
 		sendAPI(cmd);
 		return;
@@ -5083,15 +6643,15 @@ var CommandMaster = (function() {
 	/**
 	 * Handle the response to a handshake query
 	 **/
-	 
-	var doHandleHsResponse = function(args) {
+ 
+	const doHandleHsResponse = function(args) {
 		if (!args) {
 			sendError('Invalid handshake response received');
 			return;
 		}
-		var from = args[0] || '',
-			func = args[1] || '',
-			funcExists = (!!args[2]) || false;
+		const from = args[0] || '',
+			  func = args[1] || '',
+			  funcExists = (!!args[2]) || false;
 		
 		if (!apiCommands[from]) {
 			apiCommands[from] = {};
@@ -5107,11 +6667,10 @@ var CommandMaster = (function() {
 	 * Handle Pending Requests
 	 */
 
-	var doRelay = function(args,senderId) {
+	const doRelay = function(args,senderId) {
 		if (!args) 
 			{return;}
-		var carry,
-			hash; 
+		let carry, hash; 
 		args = args.split(' %% '); 
 		if (!args) { log(args); return; }
 		hash = args[0];
@@ -5142,17 +6701,16 @@ var CommandMaster = (function() {
 	 * some of the limitations of Roll20 asynchronous processing
 	 */ 
 
-	var handleChatMessage = function(msg) { 
-		var args = processInlinerolls(msg),
+	const handleChatMessage = function(msg) { 
+		let args = processInlinerolls(msg),
 			senderId = findThePlayer(msg.who),
-			selected = msg.selected,
 			isGM = (playerIsGM(senderId) || state.CommandMaster.debug === senderId),
-			changedCmds = false,
-			t = 0,
-			curToken, npc, val;
+			t = 2;
+
+		const selected = msg.selected;
 			
-		var doCommandCmd = function( e, selected, senderId, isGM ) {
-			var arg = e, i=arg.indexOf(' '), cmd, argString;
+		const doCommandCmd = function( e, selected, senderId, isGM ) {
+			let arg = e, i=arg.indexOf(' '), cmd, argString;
 			sendDebug('Processing arg: '+arg);
 			
 			cmd = (i<0 ? arg : arg.substring(0,i)).trim().toLowerCase();
@@ -5190,25 +6748,38 @@ var CommandMaster = (function() {
 					if (isGM) doAddSpells(arg,selected,senderId);
 					break;
 				case 'addprofs':
-					if (isGM) doAddProfs(arg,selected,senderId);
+					doAddProfs(arg,selected,senderId);
+					break;
+				case 'addtreasure':
+					doAllocateTreasure(arg,selected,senderId);
 					break;
 				case 'setprof':
-					if (isGM) doSetProf(arg,selected);
+					if (isGM) doSetProf(arg,selected,senderId);
 					break;
 				case 'setallprof':
 					if (isGM) doSetAllProf(arg,selected,senderId);
+					break;
+				case 'restock':
+					if (isGM) doRestock(arg,senderId);
 					break;
 				case 'convspells':
 					if (isGM) doConvertSpells(arg,selected,senderId);
 					break;
 				case 'convitems':
+//					log('commandMaster handleChatMessage: processing a --conv-items command');
 					if (isGM) doConvertItems(arg,selected,senderId);
+					break;
+				case 'encodecreature':
+					if (isGM) doEncodeCreature(arg,selected,senderId);
 					break;
 				case 'tokendefaults':
 					if (isGM) doManageTokenBars( arg );
 					break;
 				case 'tokenimg':
 					if (isGM) doChangeImages( arg, selected, senderId );
+					break;
+				case 'copyimg':
+					if (isGM) doCopyImage( arg, selected, senderId );
 					break;
 				case 'indexdb':
 					if (isGM) doIndexDB(arg);
@@ -5241,6 +6812,8 @@ var CommandMaster = (function() {
 					break;
 				case 'debug':
 					doSetDebug(arg,senderId);
+					break;
+				case 'nowaitmsg':
 					break;
 				default:
 					showHelp(); 
@@ -5277,9 +6850,10 @@ var CommandMaster = (function() {
 //		log('cmd chat: called, cmd = '+args);
 			
 		sendDebug('CommandMaster called');
+		time = Date.now();
 
 		args = args.split(' --');
-		let senderMod = args.shift().split(' ');
+		const senderMod = args.shift().split(' ');
 		if (senderMod.length > 1) senderId = fixSenderId( [senderMod[1]], selected, senderId );
 
 		if (_.isUndefined(senderId) || _.isUndefined(getObj('player',senderId))) {
@@ -5294,7 +6868,8 @@ var CommandMaster = (function() {
 		} else {
 			sendDebug('senderId is defined as ' + getObj('player',senderId).get('_displayname'));
 		};
-		if (!flags.noWaitMsg) sendWait(senderId,500,'commandMaster');
+		
+		if (!flags.noWaitMsg && args[0] && !args[0].toLowerCase().startsWith('nowaitmsg')) sendWait(senderId,1,'Cmd cmd '+args[0].split(' ')[0]);
 		
 		_.each(args, function(e) {
 			setTimeout( doCommandCmd, (1*t++), e, selected, senderId, isGM );
@@ -5303,16 +6878,16 @@ var CommandMaster = (function() {
 // -------------------------------------------------------------- Register the API -------------------------------------------
 
 	/*
-	 * Look out for a new dropped token, with as yet 
-	 * undefined class or level or specs for a creature.
-	 * If new, then pop up the class/race/creature dialog
+	 * Look out for a new dropped token. If with as yet 
+	 * undefined class or level or specs for a creature
+	 * then pop up the class/race/creature dialog.
+	 * Otherwise, if no default token, ask if a mob and
+	 * set the default token appropriately.
 	 */
 
-	var handleNewToken = function(obj,prev) {
+	const handleNewToken = function(obj,prev) {
 		
 		try {
-//			log('cmd handleNewToken: called');
-			
 			if (!obj)
 				{return;}
 				
@@ -5320,18 +6895,20 @@ var CommandMaster = (function() {
 				{return;}
 				
 			if (obj.get('_subtype') == 'token') {
-				let charCS = getCharacter(obj.id);
+				const charCS = getCharacter(obj.id);
 				if (charCS) {
-					let race = attrLookup( charCS, fields.Race );
-					let classObjs = classObjects( charCS );
-					let defClass = (classObjs.length == 1 && classObjs[0].name == 'creature' && classObjs[0].level == 0);
-					let container = (attrLookup(charCS, fields.Gender) || '').dbName() === 'container';
+					const race = attrLookup( charCS, fields.Race ),
+						  classObjs = classObjects( charCS ),
+						  defClass = (classObjs.length == 1 && classObjs[0].name == 'creature' && classObjs[0].level == 0),
+						  container = (attrLookup(charCS, fields.Gender) || '').dbName() === 'container';
 					if ((!race || !race.length) && defClass && !obj.get('isdrawing')) {
 						sendAPI(fields.commandMaster+' --class-menu '+obj.id);
 					} else if (((race || '').dbName() === 'magicitem') || container) {
 						handleSetTokenBars( [BT.AB_TOKEN], [obj], null, true );
 						obj.set('isdrawing',true);
-					}
+					} else {
+						tokenType( obj.id );
+					};
 				}
 			}
 		} catch (e) {
@@ -5347,22 +6924,21 @@ var CommandMaster = (function() {
 	 * ability macros with the new name.
 	 */
 
-	var handleChangedChar = function(obj,prev) {
+	const handleChangedChar = function(obj,prev) {
 		
 		try {
-//			log('cmd handleChangedChar: called');
 			if (!obj)
 				{return;}
 				
 			if (obj.get('name') == prev['name'])
 				{return;}
 				
-			let charCS = obj;
+			const charCS = obj;
 			if (charCS) {
-				let race = attrLookup( charCS, fields.Race );
-				let container = (attrLookup(charCS, fields.Gender) || '').dbName() === 'container';
+				const race = attrLookup( charCS, fields.Race ),
+					  container = (attrLookup(charCS, fields.Gender) || '').dbName() === 'container';
 				if (container && prev['name']) {
-					let token = findObjs({ _type:'graphic', _subtype:'token', represents:charCS.id});
+					const token = findObjs({ _type:'graphic', _subtype:'token', represents:charCS.id});
 					if (token && token.length) {
 						setCreatureAttrs( BT.CONTAINER, charCS, findTheGM(), race, {_id:token[0].id} );
 					};
@@ -5373,13 +6949,36 @@ var CommandMaster = (function() {
 		}
 		return;
 	}
-
+	
+	/*
+	 * Watch for a rotation or change of size of a 
+	 * container image / token.
+	 */
+	 
+	const handleRotation = function(obj,prev) {
+		
+		try {
+			if (!obj) return;
+			const charCS = getCharacter( obj.id );
+			if (!charCS || attrLookup( charCS, fields.Gender ).toLowerCase() !== 'container') return;
+			setAttr( charCS, fields.Token_closedRot, obj.get('rotation') );
+			setAttr( charCS, fields.Token_openRot, obj.get('rotation') );
+//			const openImg = attrLookup( charCS, fields.openFlag );
+			const ratio = parseInt( attrLookup( charCS, fields.Token_openImgW ) || 1 ) / parseInt( attrLookup( charCS, fields.Token_closedImgW ) || 1 );
+//			setAttr( charCS, fields.Token_closedImgW, openImg( obj.get('width') *  );
+		} catch (e) {
+			sendCatchError('CommandMaster',null,e,'CommandMaster handleChangedChar()');
+		}
+		return;
+	}
+			
 	/**
 	 * Register and bind event handlers
 	 */ 
-	var registerAPI = function() {
+	const registerAPI = function() {
 		on('chat:message',handleChatMessage);
 		on('change:graphic:name',handleNewToken);
+		on('change:graphic:rotation',handleRotation);
 		on('change:character:name',handleChangedChar);
 	};
  

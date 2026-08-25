@@ -1,10 +1,10 @@
 /*
 =========================================================
-Name			:	SelectManager
-GitHub			:   https://github.com/TimRohr22/Cauldron/tree/master/SelectManager
-Roll20 Contact	:	timmaugh && TheAaron
-Version			:	1.1.2
-Last Update		:	9/15/2023
+Name            :   SelectManager
+GitHub          :   https://github.com/TimRohr22/Cauldron/tree/master/SelectManager
+Roll20 Contact  :   timmaugh && The Aaron
+Version         :   1.1.15
+Last Update     :   23 JUN 2026
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -16,12 +16,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
     //		VERSION
     // ==================================================
     const apiproject = 'SelectManager';
-    const version = '1.1.2';
-    const schemaVersion = 0.3;
+    const version = '1.1.15';
+    const schemaVersion = 0.4;
     const apilogo = 'https://i.imgur.com/ewyOzMU.png';
     const apilogoalt = 'https://i.imgur.com/3U8c9rE.png'
     API_Meta[apiproject].version = version;
-    const vd = new Date(1694790166883);
+    const vd = new Date(1782227947459);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
         if (!state.hasOwnProperty(apiproject) || state[apiproject].version !== schemaVersion) {
@@ -44,6 +44,10 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                     state[apiproject].settings.knownsenders = ['CRL'];
                     state[apiproject].defaults.knownsenders = ['CRL'];
                 /* falls through */
+                case 0.3:
+                    state[apiproject].settings.show04message = true;
+                    state[apiproject].defaults.show04message = true;
+                /* falls through */
                 case 'UpdateSchemaVersion':
                     state[apiproject].version = schemaVersion;
                     break;
@@ -54,12 +58,14 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                         settings: {
                             autoinsert: ['selected'],
                             playerscanids: false,
-                            knownsenders: ['CRL']
+                            knownsenders: ['CRL'],
+                            show03message: true
                         },
                         defaults: {
                             autoinsert: ['selected'],
                             playerscanids: false,
-                            knownsenders: ['CRL']
+                            knownsenders: ['CRL'],
+                            show03message: true
                         }
                     };
                     break;
@@ -220,14 +226,15 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
 
         return Campaign().get('playerpageid');
     };
-    const getTokens = (query, pid, owner = true) => {
-        if (pid === 'API') pid = preservedMsgObj[maintrigger].playerid;
-        let pageid = getPageForPlayer(pid);
+    const asGM = (msg) => playerIsGM(msg.playerid) || msg.hasOwnProperty('reactionProps');
+    const getTokens = (query, msg, owner = true) => {
+        if (msg.playerid === 'API') msg.playerid = preservedMsgObj[maintrigger].playerid;
+        let pageid = getPageForPlayer(msg.playerid);
         let qrx = RX(query);
-        let alltokens = [...findObjs({ type: 'graphic', pageid: pageid }), ...findObjs({ type: 'text', pageid: pageid }), ...findObjs({ type: 'path', pageid: pageid })]
-            .filter(t => t.get('layer') === 'objects' || playerIsGM(pid));
+        let alltokens = [...findObjs({ type: 'graphic', id: query }), ...findObjs({ type: 'graphic', pageid: pageid }), ...findObjs({ type: 'text', pageid: pageid }), ...findObjs({ type: 'path', pageid: pageid })]
+            .filter(t => t.get('layer') === 'objects' || asGM(msg));
         if (owner) {
-            alltokens = alltokens.filter(t => playerIsGM(pid) || playersCanUseIDs() || playerCanControl(t, pid));
+            alltokens = alltokens.filter(t => asGM(msg) || playersCanUseIDs() || playerCanControl(t, msg.playerid));
         }
         let tokens = [(alltokens.filter(t => t.id === query)[0] ||
             alltokens.filter(t => t.get('name') === query)[0])]
@@ -287,6 +294,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         },
         inlineEmphasis: {
             'font-weight': 'bold'
+        },
+        button: {
+            'background-color': theme.primaryColor,
+            'border-radius': '6px',
+            'min-width': '25px',
+            'padding': '6px 8px'
         }
     }
     const msgbox = ({
@@ -312,7 +325,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
             msgbox({ title: 'GM Rights Required', msg: 'You must be a GM to perform that operation', whisperto: recipient });
             return;
         }
-        let cfgrx = /^(\+|-)(selected|who|playerid|playerscanids)$/i;
+        let cfgrx = /^(\+|-)(selected|who|playerid|playerscanids|acknowledge(\d+))$/i;
+        let changeObj = {
+            '+': 'enabled',
+            '-': 'disabled',
+            'a': 'acknowledged'
+        };
         let res;
         let cfgTrack = {};
         let message;
@@ -331,9 +349,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                         manageState.set('autoinsert', manageState.get('autoinsert').filter(e => e !== res[2].toLowerCase()));
                         cfgTrack[res[2]] = res[1];
                     }
+                } else if (/^acknowledge\d+$/i.test(res[2])) {
+                    manageState.set(`show${res[3]}message`, false);
+                    cfgTrack[`Schema ${res[3]} Message`] = 'a';
                 }
             });
-            let changes = Object.keys(cfgTrack).map(k => `${html.span(k, localCSS.inlineEmphasis)}: ${cfgTrack[k] === '+' ? 'enabled' : 'disabled'}`).join('<br>');
+            let changes = Object.keys(cfgTrack).map(k => `${html.span(k, localCSS.inlineEmphasis)}: ${changeObj[cfgTrack[k]]}`).join('<br>');
             msgbox({ title: `SelectManager Config Changed`, msg: `You have made the following changes to the SelectManager configuration:<br>${changes}`, whisperto: recipient });
         } else {
             cfgTrack.playerscanids = `${html.span('playerscanids', localCSS.inlineEmphasis)}: ${manageState.get('playerscanids') ? 'enabled' : 'disabled'}`;
@@ -341,6 +362,59 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
             message = `SelectManager is currently configured as follows:<br>${cfgTrack.playerscanids}<br>${cfgTrack.autoinsert}`;
             msgbox({ title: 'SelectManager Configuration', msg: message, whisperto: recipient });
         }
+    };
+
+    const issueVersionUpdateMessages = () => {
+        let allCommands = [...findObjs({ type: 'macro' }), ...findObjs({ type: 'ability' })];
+
+        const show04Message = () => {
+            let affected = allCommands.filter(o => {
+                let cmd = o.get('action');
+                let locSelrx = /{&\s*(?:select|inject)\s+([^}]+?)\s*}/gi;
+                let found = false;
+                let res;
+                let items;
+                while (!found && (res = locSelrx.exec(cmd)) && res) {
+                    found = !!(res[1].split(/\s*,\s*/)
+                        .filter(item => oldmarkerrx.test(item)).length);
+                        // .filter(item => /^(\+|-)/.test(item) && !/^(\+|-)(@.*|#.*|\*.*|((bar|max)(1|2|3){1})|((aura|color)(1|2){0,1})|layer|tip|gmnotes|type|pc|npc|pt|side)(\s|<|>|=|~|!|$)/.test(item)).length);
+                }
+                return found;
+            });
+
+            if (affected.length) {
+                let listAffected = affected.map(a => `<li>${a.get('name')} (${a.get('type') === 'ability' ? `ability for ${getObj('character', a.get('characterid')).get('name')}` : 'macro'})</li>`).join('');
+                let message = html.p(`A small portion of SelectManager syntax is changing. A previous update made it possible to use status markers (either their presence or value) as a ` +
+                    `condition for virtually selecting that token. For instance, testing a token for the presence of a status marker named "noble" would look like:<br><br><b>+noble</b>`) +
+                    html.p(`This syntax allowed for "collisions" -- a situation where a marker might bear the name of one of the other keywords SelectManager looks for as ways to test the tokens: aura, bar1, npc, etc. ` +
+                    `For instance, if you were playing in a game that had a status marker named "npc", then would the syntax <b>+npc</b> refer to the presence of the marker, or to the internal test ` +
+                    `SelectManager uses to determine if a token is an npc?`) +
+                    html.p(`With the v1.1.8 update, SelectManager can now use a similar syntax to test a token for the presence of character tags, increasing the possibility of these collisions (i.e., a tag ` +
+                        `and a marker both named "noble"). Because of this, the syntax to test for a status marker is getting an update to allow for greater specificity. Going forward, ` +
+                        `to test for a status marker on a token, you should simply preface the marker name with an asterisk (&ast;) immediately following the "+" (for "should have") or "-" ` +
+                        `(for "should not have"):<br><br><b>+&ast;noble</b><br><b>+&ast;noble > 2</b>`) +
+                    html.p(`The previous syntax is still available for now, but is no longer supported and will be removed at some point in the future. You should take a moment to update commands ` +
+                        `in your game that utilize the previous construction (without an asterisk). A quick scan of character abilities and macros in this game shows that the following list ` +
+                        `might be commands where you have utilized the previous syntax:` +
+                        `<ul>${listAffected}</ul>`);
+                //const button = ({ elem: elem = '', label: label = '', char: char = '', type: type = '%', css: css = Messenger.Css.button } = {}) => {
+
+                let button = Messenger.Button({ elem: `!smconfig +acknowledge04`, type: '!', label: `Don't Show Again`, css: localCSS.button, noarchive: true });
+                msgbox({ title: 'SelectManager Syntax Update', msg: message, whisperto: 'gm', btn: button });
+
+                // TODO: make sure chat message has opt-out for not getting the message again
+            } else {
+                manageState.set('show04message', false);
+            }
+        };
+
+        const messageSettings = {
+            show04message: show04Message
+        };
+
+        Object.keys(messageSettings).forEach(k => {
+            if (manageState.get(k)) { messageSettings[k](); }
+        });
     };
 
     const maintrigger = `${apiproject}-main`;
@@ -370,9 +444,10 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
     };
     const uniqueArrayByProp = (array, prop = 'id') => {
         const set = new Set;
-        return array.filter(o => !set.has(o[prop]) && set.add(o[prop]));
+        return array
+            .filter(o => typeof o !== 'undefined' && !set.has(o[prop]) && set.add(o[prop]));
     };
-    let markerrx;
+    let oldmarkerrx;
     const decomposeStatuses = (list = '') => {
         return list.split(/\s*,\s*/g).filter(s => s.length)
             .reduce((m, s) => {
@@ -454,7 +529,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         if (typeof s !== 'string') return s;
         return ((s.charAt(0) === s.charAt(s.length - 1)) && check.includes(s.charAt(0))) ? s.slice(1, s.length - 1) : s;
     };
-    const isPlayerToken = (obj, pc = false) => {
+    const isPlayerToken = (obj = { get: () => { return undefined; } }, pc = false) => {
         let players;
         if (!pc) {
             players = obj.get('controlledby')
@@ -475,15 +550,23 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         }
         return false;
     };
-    const isNPC = (obj) => {
-        let players = (
+    const isNPC = (obj = { get: () => { return ''; } }) => {
+        let control = (
             obj.get('represents') && obj.get('represents').length
                 ? getObj('character', obj.get('represents') || { get: function () { return ''; } })
                 : obj
         )
-            .get('controlledby').split(/,/)
-            .filter(s => s.length && !playerIsGM(s));
-        return !players.length;
+            .get('controlledby').split(/,/);
+        if (!control.length) return true;
+        return !control.filter(s => s.length && !playerIsGM(s)).length;
+    };
+    const isParty = (obj = { get: () => { return ''; } }) => {
+        let char = (
+            obj.get('represents') && obj.get('represents').length
+                ? getObj('character', obj.get('represents') || { get: function () { return ''; } })
+                : obj
+        );
+        return char.get('inParty');
     };
     const internalTestLib = {
         'int': (v) => +v === +v && parseInt(parseFloat(v, 10), 10) == v,
@@ -515,12 +598,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         switch (c.type) {
             case 'bar':
                 if (typeProcessor.hasOwnProperty(test)) {
-                    comp = [t.get(`bar${['1', '2', '3'].includes(c.ident) ? c.ident : '1'}_value`), c.value];
+                    comp = [t.get(`bar${['1', '2', '3', '4'].includes(c.ident) ? c.ident : '1'}_value`), c.value];
                 }
                 break;
             case 'max':
                 if (typeProcessor.hasOwnProperty(test)) {
-                    comp = [t.get(`bar${['1', '2', '3'].includes(c.ident) ? c.ident : '1'}_max`), c.value];
+                    comp = [t.get(`bar${['1', '2', '3', '4'].includes(c.ident) ? c.ident : '1'}_max`), c.value];
                 }
                 break;
             case 'aura':
@@ -565,6 +648,16 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                 } else { // testing presence of marker
                     test = '=';
                     comp = [tksetting.is === 'yes', true];
+                }
+                break;
+            case 'tag':
+                if (t.get('represents') && t.get('represents').length) {
+                    let char = getObj('character', t.get('represents'));
+                    if (char) { // testing presence of attribute
+                        tksetting = JSON.parse(char.get('tags'));
+                        test = '=';
+                        comp = [tksetting.includes(c.ident), true];
+                    }
                 }
                 break;
             case 'attribute':
@@ -616,6 +709,14 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                     comp = [tksetting, c.value];
                 }
                 break;
+            case 'party':
+                if (t.get('type') === 'graphic' && t.get('subtype') === 'token' && t.get('layer') === 'objects') {
+                    test = '=';
+                    comp = [isParty(t), true];
+                }
+                break;
+
+                break;
             default:
                 return false;
         }
@@ -639,10 +740,12 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
             this.value = value;
         }
     }
-    const injectrx = /(\()?{&\s*inject\s+([^}]+?)\s*}((?<=\({&\s*inject\s+([^}]+?)\s*})\)|\1)/gi;
-    const selectrx = /(\()?{&\s*select\s+([^}]+?)\s*}((?<=\({&\s*select\s+([^}]+?)\s*})\)|\1)/gi;
-    const criteriarx = /^(?<musthave>\+|-)(?<attr>@)?(?<typeitem>[^\s><=!~]+)(?:\s*$|\s*(?<test>>=|<=|~|!~|=|!=|<|>|in(?=\s+\[[^\]]+\]))?\s*(?<value>.+\s*)$)/;
-    const typeitemrx = /^(?<type>bar|max|aura|color|layer|tip|gmnotes|type|pc|npc|pt|side)(?<ident>1|2|3)?(?<!bar|max|aura3|color3|layer1|layer2|layer3|tip1|tip2|tip3|gmnotes1|gmnotes2|gmnotes3|type1|type2|type3|pc1|pc2|pc3|npc1|npc2|npc3|pt1|pt2|pt3|side1|side2|side3)$/i;
+    // const injectrx = /(\()?{&\s*inject\s+([^}]+?)\s*}((?<=\({&\s*inject\s+([^}]+?)\s*})\)|\1)/gi;
+    // const selectrx = /(\()?{&\s*select\s+([^}]+?)\s*}((?<=\({&\s*select\s+([^}]+?)\s*})\)|\1)/gi;
+    const injectrx = /(\()?{&\s*\+?inject\s+([^}]+?)\s*}((?<=\({&\s*\+?inject\s+([^}]+?)\s*})\)|\1)/gi;
+    const selectrx = /(\()?{&\s*\+?select\s+([^}]+?)\s*}((?<=\({&\s*\+?select\s+([^}]+?)\s*})\)|\1)/gi;
+    const criteriarx = /^(?<musthave>\+|-)(?<attr>@|\*|#)?(?<typeitem>[^\s><=!~]+)(?:\s*$|\s*(?<test>>=|<=|~|!~|=|!=|<|>|in(?=\s+\[[^\]]+\]))\s*(?<value>.+)$)/;
+    const typeitemrx = /^(?<type>bar|max|aura|color|layer|tip|gmnotes|type|pc|npc|pt|side|party)(?<ident>1|2|3|4)?(?<=(?:bar|max)\d|(?:aura|color)[1,2]|(?:layer|tip|gmnotes|type|pc|npc|pt|side|party))$/i;
     const inject = (msg, status, msgId/*, notes*/) => {
         const layerCriteria = (criteria) => {
             return criteria.filter(c => c.type === 'layer').length ? true : false;
@@ -684,13 +787,14 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         };
         const unpackGroups = (array) => {
             return array
-                .map(l => getTokens(l, msg.playerid))
+                .map(l => getTokens(l, msg))
                 .reduce((m, group) => {
                     m = [...m, ...group];
                     return m;
                 }, [])
-                .filter(t => typeof t !== 'undefined')
+                .filter(t => typeof t !== 'undefined');
         };
+        let allowDupes = false;
         const replaceOps = (rx, rxtype) => {
             rx.lastIndex = 0;
             msg.content = msg.content.replace(rx, (m, padding, group) => {
@@ -699,27 +803,30 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                 } else if (rxtype === 'select') {
                     msg.selected = [];
                 }
+                allowDupes = allowDupes || /^(\()?{&\s*\+/.test(m);
                 let identifiers = getGroups(group)
                     .reduce((m, v) => {
-                        if (criteriarx.test(v) && (markerrx.test(v) || typeitemrx.test(v))) {
+                        if (criteriarx.test(v) && !findObjs({ id: v }).length) {
                             let critres = criteriarx.exec(v);
                             let newcriteria = new Criteria({ musthave: (critres.groups.musthave === '+'), test: (critres.groups.test || ''), value: checkTicks((critres.groups.value || '')) });
                             if (critres.groups.attr && critres.groups.attr === '@') {
                                 newcriteria.type = 'attribute';
                                 newcriteria.ident = (critres.groups.typeitem || '');
+                            } else if (critres.groups.attr && critres.groups.attr === '*') {
+                                newcriteria.type = 'marker';
+                                newcriteria.ident = (critres.groups.typeitem || '');
+                            } else if (critres.groups.attr && critres.groups.attr === '#') {
+                                newcriteria.type = 'tag';
+                                newcriteria.ident = (critres.groups.typeitem || '');
                             } else if (typeitemrx.test(critres.groups.typeitem)) {
                                 let ti_res = typeitemrx.exec(critres.groups.typeitem);
                                 newcriteria.type = ti_res.groups.type;
                                 newcriteria.ident = ti_res.groups.ident;
-                            //} else if (critres.groups.typeitem.toLowerCase() === 'gmnotes') {
-                            //    newcriteria.type = 'gmnotes';
-                            //} else if (critres.groups.typeitem.toLowerCase() === 'tip') {
-                            //    newcriteria.type = 'tip';
-                            //} else if (critres.groups.typeitem.toLowerCase() === 'layer') {
-                            //    newcriteria.type = 'layer';
-                            } else {
+                            } else if (oldmarkerrx.test(v)) {
                                 newcriteria.type = 'marker';
                                 newcriteria.ident = critres.groups.typeitem;
+                            } else {
+                                m.selections.push(v);
                             }
                             m.criteria.push(newcriteria);
                         } else {
@@ -730,7 +837,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                 if (playerIsGM(msg.playerid) && !layerCriteria(identifiers.criteria)) {
                     identifiers.criteria.push(new Criteria({ type: 'layer', musthave: true, test: '=', value: 'objects' }));
                 }
-                identifiers.selections = uniqueArrayByProp(unpackGroups(identifiers.selections), 'id')
+                identifiers.selections = (allowDupes ? unpackGroups(identifiers.selections) : uniqueArrayByProp(unpackGroups(identifiers.selections), 'id'))
                     .filter(t => {
                         return identifiers.criteria.every(c => evaluateCriteria(c, t, msgId));
                     });
@@ -738,7 +845,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                 msg.selected = identifiers.selections
                     .map(t => { return { '_id': t.id, '_type': t.get('type') }; })
                     .reduce((m, t) => {
-                        if (!m.map(mt => mt._id).includes(t._id)) {
+                        if (allowDupes || !m.map(mt => mt._id).includes(t._id)) {
                             m.push(t);
                         }
                         return m;
@@ -765,17 +872,20 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
 
     const dispatchForSelected = (trigger, i) => {
         if (preservedMsgObj[trigger].selected.length > i) {
-            sendChat(preservedMsgObj[trigger].chatspeaker, `!${trigger}${i} ${preservedMsgObj[trigger].dsmsg.replace(/{&\s*i\s*((\+|-)\s*([\d]+)){0,1}}/gi, ((m, g1, op, val) => { return !g1 ? i : op === '-' ? parseInt(i) - parseInt(val) : parseInt(i) + parseInt(val); }))}`);
+            sendChat(preservedMsgObj[trigger].chatSpeaker, `!${trigger}${i} ${preservedMsgObj[trigger].dsmsg.replace(/{&\s*i\s*((\+|-)\s*([\d]+)){0,1}}/gi, ((m, g1, op, val) => { return !g1 ? i : op === '-' ? parseInt(i) - parseInt(val) : parseInt(i) + parseInt(val); }))}`);
         }
         if (preservedMsgObj[trigger].selected.length <= i + 1) {
             setTimeout(() => { delete preservedMsgObj[trigger] }, 10000);
         }
     };
-    const fsrx = /(^!forselected(--|\+\+|\+-|-\+|\+|-|)(?:\((.)\)){0,1}\s+!?).+/i;
+    const fsrx = /(^!forselected(--|\+\+|\+-|-\+|\+|-|)(?:\((.)\)){0,1}(-silent)?\s+!?).+/i;
     const forselected = (msg, apitrigger) => {
         apitrigger = `${apiproject}${generateUUID()}`;
         if (!(preservedMsgObj[maintrigger].selected && preservedMsgObj[maintrigger].selected.length)) {
-            msgbox({ msg: `No selected tokens to use for that command. Please select some tokens then try again.`, title: `NO TOKENS`, whisperto: getWhisperTo(preservedMsgObj[maintrigger].who) });
+            let fsres = fsrx.exec(msg.content);
+            if (fsres && !fsres[4]) { // account for silent output
+                msgbox({ msg: `No selected tokens to use for that command. Please select some tokens then try again.`, title: `NO TOKENS`, whisperto: getWhisperTo(preservedMsgObj[maintrigger].who) });
+            }
             return;
         }
         preservedMsgObj[apitrigger] = {
@@ -784,7 +894,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
             playerid: preservedMsgObj[maintrigger].playerid,
             dsmsg: ''
         };
-        preservedMsgObj[apitrigger].chatspeaker = getTheSpeaker(preservedMsgObj[apitrigger]).chatSpeaker;
+        preservedMsgObj[apitrigger].chatSpeaker = getTheSpeaker(preservedMsgObj[apitrigger]).chatSpeaker;
         let fsres = fsrx.exec(msg.content);
         switch (fsres[2] || '++') {
             case '+-':
@@ -816,7 +926,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         }
         dispatchForSelected(apitrigger, 0);
         //preservedMsgObj[apitrigger].selected.forEach((t, i) => {
-        //    sendChat(chatspeaker, `!${apitrigger}${i} ${dsmsg.replace(/{&\s*i\s*((\+|-)\s*([\d]+)){0,1}}/gi, ((m, g1, op, val) => { return !g1 ? i : op === '-' ? parseInt(i) - parseInt(val) : parseInt(i) + parseInt(val); }))}`);
+        //    sendChat(chatSpeaker, `!${apitrigger}${i} ${dsmsg.replace(/{&\s*i\s*((\+|-)\s*([\d]+)){0,1}}/gi, ((m, g1, op, val) => { return !g1 ? i : op === '-' ? parseInt(i) - parseInt(val) : parseInt(i) + parseInt(val); }))}`);
         //});
         //setTimeout(() => { delete preservedMsgObj[apitrigger] }, 10000);
     };
@@ -878,7 +988,7 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
                     let selrx = /at{selected(?:\||\.)([^|}]+)(\|max)?}/ig;
                     let retval;
                     msg.content = msg.content.replace(selrx, (g0, g1, g2) => {
-                        if (['token_id', 'token_name', 'bar1', 'bar2', 'bar3'].includes(g1.toLowerCase())) {
+                        if (['token_id', 'token_name', 'bar1', 'bar2', 'bar3', 'bar4'].includes(g1.toLowerCase())) {
                             let tok = findObjs({ id: msg.selected[0]._id })[0];
                             if (g1.toLowerCase() === 'token_id') retval = tok.id;
                             else if (g1.toLowerCase() === 'token_name') retval = tok.get('name');
@@ -1029,7 +1139,9 @@ const SelectManager = (() => { //eslint-disable-line no-unused-vars
         css = Messenger.Css();
         HE = Messenger.HE;
 
-        markerrx = new RegExp(`^(\\+|-)(${libTokenMarkers.getOrderedList().map(o => o.name).join('|')})`);
+        oldmarkerrx = new RegExp(`^(\\+|-)(${libTokenMarkers.getOrderedList().map(o => o.name).join('|')})`);
+
+        issueVersionUpdateMessages();
 
         scriptisplugin = (typeof ZeroFrame !== `undefined`);
         if (typeof ZeroFrame !== 'undefined') {

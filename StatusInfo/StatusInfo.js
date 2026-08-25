@@ -264,7 +264,7 @@ var StatusInfo = StatusInfo || (function() {
     handleShapedSheet = (characterid, condition, add) => {
         let character = getObj('character', characterid);
         if(character){
-            let sheet = getAttrByName(character.get('id'), 'character_sheet', 'current');
+            let sheet = character.get("charactersheetname");
             if(!sheet || !sheet.toLowerCase().includes('shaped')) return;
             if(!shaped_conditions.includes(condition)) return;
 

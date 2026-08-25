@@ -3,8 +3,8 @@
 Name            :   Muler
 GitHub          :   https://github.com/TimRohr22/Cauldron/tree/master/Muler
 Roll20 Contact  :   timmaugh
-Version         :   2.0.1
-Last Update     :   27 Jan 2023
+Version         :   2.0.3
+Last Update     :   22 NOV 2025
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -13,13 +13,13 @@ API_Meta.Muler = { offset: Number.MAX_SAFE_INTEGER, lineCount: -1 };
 
 const Muler = (() => { //eslint-disable-line no-unused-vars
     const apiproject = 'Muler';
-    const version = '2.0.1';
+    const version = '2.0.3';
     const schemaVersion = 0.2;
     const apilogo = 'https://i.imgur.com/AcQSK23.png'; // black
     const apilogoalt = 'https://i.imgur.com/j8x0frn.png'; // white
 
     API_Meta[apiproject].version = version;
-    const vd = new Date(1687293013819);
+    const vd = new Date(1763841713904);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
         if (!state.hasOwnProperty(apiproject) || state[apiproject].version !== schemaVersion) {
@@ -119,7 +119,7 @@ const Muler = (() => { //eslint-disable-line no-unused-vars
     };
 
     const varrx = /^((?:(?:-?\d+)-(?:-?\d+)|(?:!=|>=|<=|>|<)(?:-?\d+))|[^\s]+?)=(.+)$/,
-        getrx = /get\.(([`'"])?[^\2.]+?\2)(?:\.(([`'"])?[^.\4]+?\4)){0,1}(?:\.(([`'"])?[^\6]+?\6)){0,1}(?:\?(name|avatar|url|image|html)){0,1}(\/get|(?=\s|$))/gmi,
+        getrx = /get\.(?=[a-zA-Z0-9]|`[a-zA-Z0-9 ]+`|'[a-zA-Z0-9 ]+'|"[a-zA-Z0-9 ]+")(([`'"])?[^.]+?\2)(?:$|\.(?=[a-zA-Z0-9]|`[a-zA-Z0-9 ]+`|'[a-zA-Z0-9 ]+'|"[a-zA-Z0-9 ]+")(([`'"])?[^.]+?\4)){0,1}(?:$|\.(?=[a-zA-Z0-9]|`[a-zA-Z0-9 ]+`|'[a-zA-Z0-9 ]+'|"[a-zA-Z0-9 ]+")(([`'"])?[^]+?\6)){0,1}(?:\?(name|avatar|url|image|html)){0,1}(\/get|(?=\s|$))/gmi,
         setrx = /set\.([^\s.=]+(?:\.[^\s=.]+)*\s*=\s*.+?)\s*\/set/gmi,
         mulerx = /(\()?{&\s*mule\s*(.*?)\s*}((?<=\({&\s*mule\s*(.*?)\s*})\)|\1)/gi,
         // muleabilrx = /\s*\((.*?)\)\s*/g;

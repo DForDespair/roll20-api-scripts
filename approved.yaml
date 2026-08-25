@@ -1247,3 +1247,211 @@ metascripttoolbox:
 cogcrew:
   - "COGCrew"
   - "Utility"
+
+pf2guidance:
+  - "Pathfinder 2e Guidance"
+  - "System Toolbox"
+
+velvetgeneration:
+  - "Velvet Generation"
+  - "Utility"
+
+listattrs:
+  - "ListAttrs"
+  - "Utility"
+
+showbuttons:
+  - "ShowButtons"
+  - "Utility"
+
+relatedtokenmovement:
+  - "Related Token Movement"
+  - "Utility"
+
+DrD2LinkedTenacity:
+  - "DrD2LinkedTenacity"
+  - "Utility"
+
+faeruncalendar:
+  - "Faerun Calendar"
+  - "Utility"
+
+DrD2StatusMarkers:
+  - "DrD2StatusMarkers"
+  - "Utility"
+
+SheetDefaults:
+  - "SheetDefaults"
+  - "Utility"
+
+CalenderData:
+  - "CalenderData"
+  - "Utility"
+
+QuestTracker:
+  - "QuestTracker"
+  - "Utility"
+
+GameAssist:
+  - "GameAssist"
+  - "Utility"
+
+Condefinition: 
+  - "Condefinition"
+  - "Utility"
+
+CalendarandWeather:
+  - "Calendar and Weather"
+  - "Utility"
+
+Align:
+  - "Align"
+  - "Utility"
+
+JukeboxPlus:
+  - "JukeboxPlus"
+  - "Jukebox"
+
+isBeacon:
+  - "isBeacon"
+  - "Utility"
+
+Director:
+  - "Director"
+  - "Utility"
+
+AzizLight:
+  - "Aziz Light!"
+  - "Utility"
+  
+daggerheart-fear:
+  - "Daggerheart Fear AutoTracker"
+  - "Utility"
+  
+ResourceTracker:
+  - "ResourceTracker"
+  - "Utility"
+
+TokenGroups:
+  - "TokenGroups"
+  - "Utility"
+
+libUUID:
+  - "libUUID"
+  - "Utility"
+
+libSmartAttributes:
+  - "libSmartAttributes"
+  - "Utility"
+
+ProximityTrigger:
+  - "ProximityTrigger"
+  - "Utility"
+
+EzExhaust2024:
+  - "EzExhaust2024"
+  - "Utility"
+
+GrimwildCompanion:
+  - "Grimwild Companion"
+  - "Utility"
+
+Portal:
+  - "Portal"
+  - "Utility"
+
+Fade:
+  - "Fade"
+  - "Tokens"
+
+Assemble:
+  - "Assemble"
+  - "Utility"
+
+PinTool:
+  - "PinTool"
+  - "Utility"
+
+fixTurnOrder:
+  - "Fix Turn Order"
+  - "Utility"
+
+TokenHome:
+  - "TokenHome"
+  - "Utility"
+
+PinNote:
+  - "PinNote"
+  - "Utility"
+
+AutoLinker:
+  - "AutoLinker"
+  - "Utility"
+
+FormatTable:
+  - "Format Table"
+  - "Utility"
+
+ImageEditor:
+  - "ImageEditor"
+  - "Utility"
+
+TokenReference:
+  - "Token Reference"
+  - "Utility"
+
+Wiki:
+  - "Wiki"
+  - "Utility"
+
+ConditionTracker:
+  - "ConditionTracker"
+  - "Utility"
+
+Chronicle:
+  - "Chronicle"
+  - "Utility"
+
+TrinketsAndTrackers:
+  - "T&T - Trinkets and Trackers"
+  - "Utility"
+  
+Sequence:
+  - "Sequence"
+  - "Tokens"
+
+CombatEncounterDirector:
+  - "CombatEncounterDirector"
+  - "Utility"
+
+Choreograph:
+  - "Choreograph"
+  - "Utility"
+
+SwapTokenPositions:
+  - "SwapTokenPositions"
+  - "Utility"
+
+EasyReZorder:
+  - "EasyReZorder"
+  - "Utility"
+
+Gaslight:
+  - "Gaslight"
+  - "Utility"
+
+Mirror:
+  - "Mirror"
+  - "Utility"
+
+RollCapture:
+  - "RollCapture"
+  - "Utility"
+
+ScriptKit:
+  - "ScriptKit"
+  - "Utility"
+
+Tether:
+  - "Tether"
+  - "Utility"

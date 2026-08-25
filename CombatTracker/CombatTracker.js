@@ -1,5 +1,5 @@
-/* 
- * Version 0.2.6
+/*
+ * Version 0.3.0
  * Made By Robin Kuiper
  * Changes in Version 0.2.1, 0.2.6 by The Aaron
  * Skype: RobinKuiper.eu
@@ -161,7 +161,7 @@ var CombatTracker = CombatTracker || (function() {
                     }
 
                     sendConfigMenu();
-                }                 
+                }
             break;
 
             case 'prev':
@@ -229,7 +229,7 @@ var CombatTracker = CombatTracker || (function() {
                     }
 
                     addCondition(token, condition, true);
-                    
+
                     return;
                 }
 
@@ -267,7 +267,7 @@ var CombatTracker = CombatTracker || (function() {
                 if(!condition){
                     makeAndSendMenu('Condition does not exists.', '', 'gm');
                     return;
-                }                
+                }
 
                 if(args[0]){
                     let setting = args.shift().split('|');
@@ -507,8 +507,8 @@ var CombatTracker = CombatTracker || (function() {
         for (var i in obj) {
             if (!obj.hasOwnProperty(i)) continue;
             if (typeof obj[i] == 'object') {
-                objects = objects.concat(getObjects(obj[i], key, val));    
-            } else 
+                objects = objects.concat(getObjects(obj[i], key, val));
+            } else
             //if key matches and value matches or if key matches and value is not passed (eliminating the case where key matches but passed value does not)
             if (i == key && obj[i] == val || i == key && val == '') { //
                 objects.push(obj);
@@ -522,15 +522,15 @@ var CombatTracker = CombatTracker || (function() {
         return objects;
     },
 
-    startCombat = (selected) => {
+    startCombat = async (selected) => {
         paused = false;
         resetMarker();
         Campaign().set('initiativepage', Campaign().get('playerpageid'));
 
         if(selected && state[state_name].config.turnorder.throw_initiative){
-            rollInitiative(selected, state[state_name].config.turnorder.auto_sort);
+            await rollInitiative(selected, state[state_name].config.turnorder.auto_sort);
         }
-        
+
         doTurnorderChange();
     },
 
@@ -538,36 +538,49 @@ var CombatTracker = CombatTracker || (function() {
         return (Campaign().get('initiativepage') !== false);
     },
 
-    rollInitiative = (selected, sort) => {
-        selected.forEach(s => {
-            if(s._type !== 'graphic') return;
+    rollInitiative = async (selected, sort) => {
+        for (const s of selected) {
+            if (s._type !== 'graphic') continue;
 
-            let token = getObj('graphic', s._id),
-                whisper = (token.get('layer') === 'gmlayer') ? 'gm ' : '',
-                bonus = parseFloat(getAttrByName(token.get('represents'), state[state_name].config.initiative_attribute_name, 'current')) || 0;
-                let roll = randomInteger(20);
-                //pr = (Math.round(pr) !== pr) ? pr.toFixed(2) : pr;
-                
-            if(state[state_name].config.turnorder.show_initiative_roll){
-                let contents = ' \
-                <table style="width: 100%; text-align: left;"> \
-                    <tr> \
-                        <th>Modifier</th> \
-                        <td>'+bonus+'</td> \
-                    </tr> \
-                </table> \
-                <div style="text-align: center"> \
-                    <b style="font-size: 16pt;"> \
-                        <span style="border: 1px solid green; padding-bottom: 2px; padding-top: 4px;">[['+roll+'+'+bonus+']]</span><br><br> \
-                    </b> \
-                </div>'
-                makeAndSendMenu(contents, token.get('name') + ' Initiative', whisper);
+            let token = getObj('graphic', s._id);
+            if (!token) continue;
+
+            let whisper = (token.get('layer') === 'gmlayer') ? 'gm ' : '';
+
+            let bonus = parseFloat(await getSheetItem(
+                token.get('represents'),
+                state[state_name].config.initiative_attribute_name
+            )) || 0;
+
+            let roll = randomInteger(20);
+
+            if (state[state_name].config.turnorder.show_initiative_roll) {
+                let contents = `
+                    <table style="width: 100%; text-align: left;">
+                        <tr>
+                            <th>Modifier</th>
+                            <td>${bonus}</td>
+                        </tr>
+                    </table>
+                    <div style="text-align: center">
+                        <b style="font-size: 16pt;">
+                            <span style="border: 1px solid green; padding-bottom: 2px; padding-top: 4px;">
+                                [[${roll}+${bonus}]]
+                            </span><br><br>
+                        </b>
+                    </div>`;
+                makeAndSendMenu(contents, `${token.get('name')} Initiative`, whisper);
             }
 
-            addToTurnorder({ id: token.get('id'), pr: roll+bonus, custom: '', _pageid: token.get('pageid') });
-        });
+            addToTurnorder({
+                id: token.get('id'),
+                pr: roll + bonus,
+                custom: '',
+                _pageid: token.get('pageid')
+            });
+        }
 
-        if(sort){
+        if (sort) {
             sortTurnorder();
         }
     },
@@ -677,7 +690,7 @@ var CombatTracker = CombatTracker || (function() {
         clearInterval(intervalHandle);
         if(timerObj) timerObj.remove();
 
-        let config_time = parseInt(state[state_name].config.timer.time); 
+        let config_time = parseInt(state[state_name].config.timer.time);
         let time = config_time;
 
         if(token && state[state_name].config.timer.token_timer){
@@ -795,7 +808,7 @@ var CombatTracker = CombatTracker || (function() {
 
     PrevTurn = () => {
         let turnorder = getTurnorder(),
-            last_turn = turnorder.pop();        
+            last_turn = turnorder.pop();
         turnorder.unshift(last_turn);
 
         setTurnorder(turnorder);
@@ -925,7 +938,7 @@ var CombatTracker = CombatTracker || (function() {
     sortTurnorder = (order='DESC') => {
         let turnorder = getTurnorder();
 
-        turnorder.sort((a,b) => { 
+        turnorder.sort((a,b) => {
             return (order === 'ASC') ? a.pr - b.pr : b.pr - a.pr;
         });
 
@@ -1107,7 +1120,7 @@ var CombatTracker = CombatTracker || (function() {
             iniAttrButton = makeButton(state[state_name].config.initiative_attribute_name, '!' + state[state_name].config.command + ' config initiative_attribute_name|?{Attribute|'+state[state_name].config.initiative_attribute_name+'}', styles.button + styles.float.right),
             closeStopButton = makeButton(state[state_name].config.close_stop, '!' + state[state_name].config.command + ' config close_stop|'+!state[state_name].config.close_stop, styles.button + styles.float.right),
             pullButton = makeButton(state[state_name].config.pull, '!' + state[state_name].config.command + ' config pull|'+!state[state_name].config.pull, styles.button + styles.float.right),
-            
+
             listItems = [
                 '<span style="'+styles.float.left+'">Command:</span> ' + commandButton,
                 '<span style="'+styles.float.left+'">Ini. Attribute:</span> ' + iniAttrButton,
@@ -1168,7 +1181,7 @@ var CombatTracker = CombatTracker || (function() {
 
         listItems.push('<span style="'+styles.float.left+'">Announce Round:</span> ' + announceRoundButton);
         listItems.push('<span style="'+styles.float.left+'">Announce Turn:</span> ' + announceTurnButton);
-    
+
         if(!state[state_name].config.announcements.announce_turn){
             listItems.push('<span style="'+styles.float.left+'">Announce Conditions:</span> ' + announceConditionsButton);
         }
@@ -1240,7 +1253,7 @@ var CombatTracker = CombatTracker || (function() {
             resetConditionsButton = makeButton('Reset Conditions', '!'+state[state_name].config.command + ' reset conditions', styles.button),
             favoritesButton = makeButton('Favorite Conditions', '!'+state[state_name].config.command + ' favorites', styles.button),
             contents;
-        
+
         if(inFight()){
             contents = ' \
             '+nextButton+prevButton+'<br> \

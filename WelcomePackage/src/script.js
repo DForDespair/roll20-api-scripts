@@ -3,26 +3,6 @@ const WelcomePackage = (() => {
 
   const CREATE_CHARACTER_CMD = '!welcomePackageCreateCharacter';
 
-  const CSS = {
-    'menu': {
-      'background': '#fff',
-      'border': 'solid 1px #a88cd5',
-      'border-radius': '5px',
-      'font-weight': 'bold',
-      'margin-bottom': '1em',
-      'overflow': 'hidden'
-    },
-    'menuBody': {
-      'padding': '5px',
-      'text-align': 'center'
-    },
-    'menuHeader': {
-      'background': '#a88cd5',
-      'color': '#fff',
-      'text-align': 'center'
-    }
-  };
-
   const observers = [];
   let isReady = false;
 
@@ -132,6 +112,7 @@ const WelcomePackage = (() => {
       // Disable the Charactermancer for the new character by creating
       // the "version" attribute. This will be set to its correct value later
       // by the character sheet's worker.
+      /*
       createObj('attribute', {
         name: 'mancer_confirm_flag',
         characterid: character.id,
@@ -142,6 +123,7 @@ const WelcomePackage = (() => {
         characterid: character.id,
         current: 'completed'
       });
+      */
 
       setTimeout(() => {
         notifyAddCharacter(character);
@@ -156,17 +138,15 @@ const WelcomePackage = (() => {
    * @param {Character} character
    */
   function showCharacterLink(who, character) {
-    let menu = new HtmlBuilder('.menu');
-    menu.append('.menuHeader', 'Welcome!');
-    let content = menu.append('.menuBody');
-    content.append('div', 'A blank character has been created for you to start building: ');
-    content.append('a', character.get('name'), {
-      href: 'http://journal.roll20.net/character/' + character.get('_id'),
-      style: {
-        color: '#a08'
-      }
-    });
-    let html = menu.toString(CSS);
+    const html = `
+      <div class="menu" style="background: #fff; border: solid 1px #a88cd5; border-radius: 5px; font-weight: bold; margin-bottom: 1em; overflow: hidden;">
+        <div class="menuHeader" style="background:  #a88cd5 ; color:  #fff ; text-align:  center;">Welcome!</div>
+        <div class="menuBody" style="padding: 5px; text-align: center">
+          <div>A blank character has been created for you to start building: </div>
+          <a href="http://journal.roll20.net/character/${character.get('_id')}" style="color: #a08;">${character.get('name')}
+        </div>
+      </div>
+    `;
     sendChat('Welcome Package', '/w ' + who + ' ' + html);
   }
 
@@ -182,7 +162,7 @@ const WelcomePackage = (() => {
       // if it doesn't already exist.
       addCharacterCreateMacro();
 
-      log('*** Initialized Welcome Package vSCRIPT_VERSION ***');
+      log('*** Initialized Welcome Package v1.3.3 ***');
       isReady = true;
 
       // Wait some amount of time to give other scripts a chance to finish

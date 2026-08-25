@@ -6,10 +6,10 @@ const DungeonAlchemistImporter = (() => {
   // eslint-disable-line no-unused-vars
 
   const scriptName = "DungeonAlchemistImporter";
-  const version = "0.0.8";
+  const version = "0.0.9";
   const defaultGridSize = 70;
   const clearURL = 'https://s3.amazonaws.com/files.d20.io/images/4277467/iQYjFOsYC5JsuOPUCI9RGA/thumb.png?1401938659';
-
+  const whisperCommand = "/w gm ";
 
   const regex = {
     colors: /^(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|transparent)$/,
@@ -167,8 +167,15 @@ const DungeonAlchemistImporter = (() => {
       y1 -= yCenter;
       y2 -= yCenter;
 
+      // we need to invert, but only if the version is larger than 2,
+      // because for version 2 we already inverted it ourself in DA
+      if (version >= 3) {
+        y1 = -y1;
+        y2 = -y2;
+      }
+
       let open = wall.open;
-      if (typeof(open) === 'undefined') open = false;
+      if (typeof (open) === 'undefined') open = false;
 
       var doorObj = {
         pageid: page.get("_id"),
@@ -179,8 +186,8 @@ const DungeonAlchemistImporter = (() => {
         isLocked: false,
         isSecret: false,
         path: {
-          handle0: {x: x1, y: y1},
-          handle1: {x: x2, y: y2},
+          handle0: { x: x1, y: y1 },
+          handle1: { x: x2, y: y2 },
         },
         controller_by: map.get("_id"),
       };
@@ -199,7 +206,7 @@ const DungeonAlchemistImporter = (() => {
         ["M", x1, y1],
         ["L", x2, y2],
       ];
-  
+
       // different wall types have different colors - we use a color scheme compatible with WOTC modules and DoorKnocker
       let color = "#0000ff";
       let barrierType = "wall";
@@ -236,43 +243,49 @@ const DungeonAlchemistImporter = (() => {
 
   const createLight = (page, light, originalGridSize, gridSize) => {
 
-	const x = light.position.x * gridSize / originalGridSize;
-	const y = light.position.y * gridSize / originalGridSize;
-
-	
-	const range = light.range * 1.0;
-	let dim_radius = range;
-	let bright_radius = range / 2;
-	
-	// convert to the local scale value
-	const scale_number = page.get("scale_number");
-  //log("Go from dim_radius " + dim_radius + " which has range " + range + " to per tile " + (dim_radius/originalGridSize) + " from original grid size " + originalGridSize + " and scale_number is " + scale_number);
-	dim_radius *= scale_number / originalGridSize;
-	bright_radius *= scale_number / originalGridSize;
+    const x = light.position.x * gridSize / originalGridSize;
+    const y = light.position.y * gridSize / originalGridSize;
 
 
-	var newObj = createObj('graphic',{
-		imgsrc: clearURL,
-		subtype: 'token',
-		name: '',
-		aura1_radius: 0.5,
-		aura1_color: "#" + light.color.substring(0, 6),
+    const range = light.range * 1.0;
+    let bright_radius = range / 2;
+    let dim_radius = bright_radius * 2;
 
-		// UDL
-		emits_bright_light: true,
-		emits_low_light: true,
-		bright_light_distance: bright_radius,
-		low_light_distance: dim_radius,
+    // convert to the local scale value
+    const scale_number = page.get("scale_number");
+    //log("Go from dim_radius " + dim_radius + " which has range " + range + " to per tile " + (dim_radius/originalGridSize) + " from original grid size " + originalGridSize + " and scale_number is " + scale_number);
+    dim_radius *= scale_number / originalGridSize;
+    bright_radius *= scale_number / originalGridSize;
+    const color_string = light.color.substring(0, 7);
+    //log("Range: " + range + ", dim radius: " + dim_radius + ", bright radius: " + bright_radius + ", color: " + color_string);
 
-		width:70,
-		height:70,
-		top: y,
-		left: x,
-		layer: "walls",
-		pageid: page.get("_id")
-	  });
+    bright_radius = parseInt(Math.round(bright_radius));
+    dim_radius = parseInt(Math.round(dim_radius));
 
-    //log("New obj light distance: " + newObj.get("bright_light_distance") + " / " + newObj.get("low_light_distance"));
+    var newObj = createObj('graphic', {
+      imgsrc: clearURL,
+      subtype: 'token',
+      aura1_radius: 0.5,
+      //aura1_color: color_string,
+      //lightColor: color_string,
+
+      // UDL
+      emits_bright_light: true,
+      emits_low_light: true,
+      low_light_distance: dim_radius,
+      bright_light_distance: bright_radius,
+      //low_distance: dim_radius,
+
+      //light_radius: bright_radius,
+      //light_dimradius: dim_radius,
+
+      width: 70,
+      height: 70,
+      top: y,
+      left: x,
+      layer: "walls",
+      pageid: page.get("_id")
+    });
   };
 
   const getMap = (page, msg) => {
@@ -293,7 +306,7 @@ const DungeonAlchemistImporter = (() => {
     if (mapGraphics.length == 0) {
       sendChat(
         "Dungeon Alchemist",
-        "You need to upload your map image and put it in the Map Layer before importing the line-of-sight data. Make sure that your map is in the background layer by right clicking on it, selecting \"Layer\" and choosing \"Map Layer\"."
+        whisperCommand + "You need to upload your map image and put it in the Map Layer before importing the line-of-sight data. Make sure that your map is in the background layer by right clicking on it, selecting \"Layer\" and choosing \"Map Layer\"."
       );
       return null;
     }
@@ -303,11 +316,11 @@ const DungeonAlchemistImporter = (() => {
     if (selected === undefined || selected.length == 0) {
       sendChat(
         "Dungeon Alchemist",
-        "If you have more than one image in the map layer, you need to select the one that contains the Dungeon Alchemist map image before running the command."
+        whisperCommand + "If you have more than one image in the map layer, you need to select the one that contains the Dungeon Alchemist map image before running the command."
       );
       return null;
     }
-	else {
+    else {
       return getObj("graphic", selected[0]._id);
     }
   };
@@ -331,6 +344,18 @@ const DungeonAlchemistImporter = (() => {
     });
   };
 
+  const parseVector2i = (s) => {
+    // support both the old and new serialization of DA
+    if (typeof (s.x) === 'undefined') {
+      const arr = s.split(' ');
+      return {
+        x: parseInt(arr[0]),
+        y: parseInt(arr[1]),
+      };
+    }
+    else return s;
+  }
+
   const handleInput = (msg) => {
     if (
       "api" === msg.type &&
@@ -347,7 +372,7 @@ const DungeonAlchemistImporter = (() => {
 
         // determine the version
         let version = data.version;
-        if (typeof(version) === 'undefined') version = 1;
+        if (typeof (version) === 'undefined') version = 1;
 
         // load the player
         const player = getObj("player", msg.playerid);
@@ -375,7 +400,7 @@ const DungeonAlchemistImporter = (() => {
         if (map === null) return;
 
         // resize the map properly
-        resizeMap(gridSize, data.grid, page, map);
+        resizeMap(gridSize, parseVector2i(data.grid), page, map);
 
 
         // spawn the walls & lights
@@ -389,12 +414,12 @@ const DungeonAlchemistImporter = (() => {
 
         sendChat(
           "Dungeon Alchemist",
-          "Succesfully imported map data!"
+          whisperCommand + "Succesfully imported map data!"
         );
       } catch (err) {
         sendChat(
           "Dungeon Alchemist",
-          "Failed to import Dungeon Alchemist map data: " + err
+          whisperCommand + "Failed to import Dungeon Alchemist map data: " + err
         );
       }
     }

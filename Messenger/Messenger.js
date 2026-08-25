@@ -4,8 +4,8 @@
 Name			:	Messenger
 GitHub			:	
 Roll20 Contact	:	timmaugh
-Version			:	1.0.1
-Last Update		:	5/4/2023
+Version			:	1.0.2
+Last Update		:	20 MAY 2025
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -15,10 +15,10 @@ API_Meta.Messenger = { offset: Number.MAX_SAFE_INTEGER, lineCount: -1 };
 const Messenger = (() => { // eslint-disable-line no-unused-vars
     const apiproject = 'Messenger';
     const apilogo = `https://i.imgur.com/DEkWTak.png`;
-    const version = '1.0.1';
+    const version = '1.0.2';
     const schemaVersion = 0.1;
     API_Meta[apiproject].version = version;
-    const vd = new Date(1683234644321);
+    const vd = new Date(1747744062840);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
     };
@@ -285,7 +285,9 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         Teal: `#008080`,
         Thistle: `#D8BFD8`,
         Tomato: `#FF6347`,
+        Transparent: 'transparent',
         Turquoise: `#40E0D0`,
+        Unset: 'unset',
         Violet: `#EE82EE`,
         Wheat: `#F5DEB3`,
         White: `#FFFFFF`,
@@ -323,7 +325,9 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
             'border-collapse': 'collapse',
             'font-size': '12px',
         },
-        p: {},
+        p: {
+            'font-family': 'inherit'
+        },
         a: {},
         img: {},
         h1: {},
@@ -331,6 +335,9 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         h3: {},
         h4: {},
         h5: {},
+        ol: {},
+        ul: {},
+        li: {},
         th: {
             'border-bottom': `1px solid #000000`,
             'font-weight': `bold`,
@@ -376,12 +383,12 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         },
         messageButtons: {
             'text-align': `right`,
-            'margin': `4px 4px 8px`,
+            'margin': `4px 0px 8px`,
             'padding': '8px'
         },
         messageFooterContent: {
-            margin: '0px 8px',
-            width: '98%'
+//            margin: '0px 8px',
+//            width: '98%'
         },
         button: {
             'background-color': defaultThemeColor1,
@@ -411,28 +418,37 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
     const assembleCSS = (css) => {
         return `"${Object.keys(css).map((key) => { return `${key}:${css[key]};` }).join('')}"`;
     };
+    const processCSS = (...css) => {
+        return assembleCSS(combineCSS(...css));
+    };
 
     // HTML =======================================
     const html = {
-        div: (content, ...CSS) => `<div style=${assembleCSS(combineCSS(css.div, ...CSS))}>${content}</div>`,
-        h1: (content, ...CSS) => `<h1 style=${assembleCSS(combineCSS(css.h1, ...CSS))}>${content}</h1>`,
-        h2: (content, ...CSS) => `<h2 style=${assembleCSS(combineCSS(css.h2, ...CSS))}>${content}</h2>`,
-        h3: (content, ...CSS) => `<h3 style=${assembleCSS(combineCSS(css.h3, ...CSS))}>${content}</h3>`,
-        h4: (content, ...CSS) => `<h4 style=${assembleCSS(combineCSS(css.h4, ...CSS))}>${content}</h4>`,
-        h5: (content, ...CSS) => `<h5 style=${assembleCSS(combineCSS(css.h5, ...CSS))}>${content}</h5>`,
-        p: (content, ...CSS) => `<p style=${assembleCSS(combineCSS(css.p, ...CSS))}>${content}</p>`,
-        table: (content, ...CSS) => `<table style=${assembleCSS(combineCSS(css.tb, ...CSS))}>${content}</table>`,
-        th: (content, ...CSS) => `<th style=${assembleCSS(combineCSS(css.th, ...CSS))}>${content}</th>`,
-        tr: (content, ...CSS) => `<tr style=${assembleCSS(combineCSS(css.tr, ...CSS))}>${content}</tr>`,
-        td: (content, ...CSS) => `<td style=${assembleCSS(combineCSS(css.td, ...CSS))}>${content}</td>`,
-        td2: (content, ...CSS) => `<td colspan="2" style=${assembleCSS(combineCSS(css.td, ...CSS))}>${content}</td>`,
-        tdcs: (content, colspan, ...CSS) => `<td colspan="${colspan}" style=${assembleCSS(combineCSS(css.td, ...CSS))}>${content}</td>`,
-        code: (content, ...CSS) => `<code style=${assembleCSS(combineCSS(css.code, ...CSS))}>${content}</code>`,
-        pre: (content, ...CSS) => `<pre style=${assembleCSS(combineCSS(css.pre, ...CSS))}>${content}</pre>`,
-        span: (content, ...CSS) => `<span style=${assembleCSS(combineCSS(css.span, ...CSS))}>${content}</span>`,
-        a: (content, link, ...CSS) => `<a href="${link}" style=${assembleCSS(combineCSS(css.a, ...CSS))}>${content}</a>`,
-        img: (content, altText, ...CSS) => `<img src="${content}" alt="${altText}" style=${assembleCSS(combineCSS(css.img, ...CSS))}>`,
-        tip: (content, tipText, ...CSS) => `<span class="showtip tipsy-n-right" title="${HE(HE(tipText))}"style=${assembleCSS(combineCSS(css.span, ...CSS))}>${content}</span>`
+        div: (content, ...CSS) => `<div style=${processCSS(css.div, ...CSS)}>${content}</div>`,
+        h1: (content, ...CSS) => `<h1 style=${processCSS(css.h1, ...CSS)}>${content}</h1>`,
+        h2: (content, ...CSS) => `<h2 style=${processCSS(css.h2, ...CSS)}>${content}</h2>`,
+        h3: (content, ...CSS) => `<h3 style=${processCSS(css.h3, ...CSS)}>${content}</h3>`,
+        h4: (content, ...CSS) => `<h4 style=${processCSS(css.h4, ...CSS)}>${content}</h4>`,
+        h5: (content, ...CSS) => `<h5 style=${processCSS(css.h5, ...CSS)}>${content}</h5>`,
+        p: (content, ...CSS) => `<p style=${processCSS(css.p, ...CSS)}>${content}</p>`,
+        table: (content, ...CSS) => `<table style=${processCSS(css.tb, ...CSS)}>${content}</table>`,
+        th: (content, ...CSS) => `<th style=${processCSS(css.th, ...CSS)}>${content}</th>`,
+        tr: (content, ...CSS) => `<tr style=${processCSS(css.tr, ...CSS)}>${content}</tr>`,
+        td: (content, ...CSS) => `<td style=${processCSS(css.td, ...CSS)}>${content}</td>`,
+        td2: (content, ...CSS) => `<td colspan="2" style=${processCSS(css.td, ...CSS)}>${content}</td>`,
+        tdcs: (content, colspan, ...CSS) => `<td colspan="${colspan}" style=${processCSS(css.td, ...CSS)}>${content}</td>`,
+        tdrs: (content, rowspan, ...CSS) => `<td rowspan="${rowspan}" style=${processCSS(css.td, ...CSS)}>${content}</td>`,
+        tdcrs: (content, colspan, rowspan, ...CSS) => `<td rowspan="${rowspan} colspan="${colspan}" style=${processCSS(css.td, ...CSS)}>${content}</td>`,
+        code: (content, ...CSS) => `<code style=${processCSS(css.code, ...CSS)}>${content}</code>`,
+        pre: (content, ...CSS) => `<pre style=${processCSS(css.pre, ...CSS)}>${content}</pre>`,
+        span: (content, ...CSS) => `<span style=${processCSS(css.span, ...CSS)}>${content}</span>`,
+        a: (content, link, ...CSS) => `<a href="${link}" style=${processCSS(css.a, ...CSS)}>${content}</a>`,
+        img: (content, altText, ...CSS) => `<img src="${content}" alt="${altText}" style=${processCSS(css.img, ...CSS)}>`,
+        tip: (content, tipText, ...CSS) => `<span class="showtip tipsy-n-right" title="${HE(HE(tipText))}"style=${processCSS(css.span, ...CSS)}>${content}</span>`,
+        tag: (tag, content, ...CSS) => `<${tag} style=${processCSS(css.div, ...CSS)}>${content}</${tag}>`,
+        ol: (content, ...CSS) => `<ol style=${processCSS(css.ol, ...CSS)}>${content}</ol>`,
+        ul: (content, ...CSS) => `<ul style=${processCSS(css.ul, ...CSS)}>${content}</ul>`,
+        li: (content, ...CSS) => `<li style=${processCSS(css.li, ...CSS)}>${content}</li>`,
     };
 
     // HTML Escaping function
@@ -467,7 +483,7 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         };
         type = htmlTable[type];
         if (!type) return '';
-        let btnCSS = confirmReadability(css);
+        let btnCSS = confirmReadability(Array.isArray(css) ? combineCSS(...css) : css);
         let api = '';
         switch (type) {
             case '&#35;': // macro
@@ -498,7 +514,7 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         };
         type = htmlTable[type];
         if (!type) return '';
-        let btnCSS = confirmReadability(css);
+        let btnCSS = confirmReadability(Array.isArray(css) ? combineCSS(...css) : css);
         let api = '';
         switch (type) {
             case '#': // macro
@@ -528,17 +544,19 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         boundingcss: boundingcss = {},
         headercss: headercss = {},
         bodycss: bodycss = {},
+        contentcss: contentcss = {},
         footercss: footercss = {},
         noarchive: noarchive = false
     } = {}) => {
-        let containerCSS = confirmReadability(combineCSS(css.divContainer, containercss));
-        let boundingCSS = confirmReadability(combineCSS(css.div, css.rounded, boundingcss));
-        let hdrCSS = confirmReadability(combineCSS(css.messageHeader, headercss));
-        let bodyCSS = confirmReadability(combineCSS(css.messageBody, bodycss));
-        let footerCSS = confirmReadability(combineCSS(css.messageFooterContent, footercss));
+        let containerCSS = confirmReadability(combineCSS(css.divContainer, Array.isArray(containercss) ? combineCSS(...containercss) : containercss ));
+        let boundingCSS = confirmReadability(combineCSS(css.div, css.rounded, Array.isArray(boundingcss) ? combineCSS(...boundingcss) : boundingcss ));
+        let hdrCSS = confirmReadability(combineCSS(css.messageHeader, Array.isArray(headercss) ? combineCSS(...headercss) : headercss ));
+        let bodyCSS = confirmReadability(combineCSS(css.messageBody, Array.isArray(bodycss) ? combineCSS(...bodycss) : bodycss ));
+        let footerCSS = confirmReadability(combineCSS(css.messageFooterContent, Array.isArray(footercss) ? combineCSS(...footercss) : footercss));
+        let contentCSS = confirmReadability(combineCSS(css.messageBodyContent, Array.isArray(contentcss) ? combineCSS(...contentcss) : contentcss));
 
         let hdr = title !== '' ? html.div(html.div(title, css.messageHeaderContent), hdrCSS) : '';
-        let body = html.div(html.div(msg, css.messageBodyContent), bodyCSS);
+        let body = html.div(html.div(msg, contentCSS), bodyCSS);
         let buttons = btn !== '' ? html.div(btn, css.messageButtons) : '';
         if (footer) footer = html.div(footer);
         if (footer || buttons) {
@@ -631,10 +649,12 @@ const Messenger = (() => { // eslint-disable-line no-unused-vars
         Button: button,
         HOButton: hobutton,
         MsgBox: msgbox,
+        ProcessCSS: processCSS,
         Html: () => _.clone(html),
         Css: () => _.clone(css),
         HE: HE,
-        version: version
+        version: version,
+        ValidateHexColor: validateHexColor
     };
 })();
 

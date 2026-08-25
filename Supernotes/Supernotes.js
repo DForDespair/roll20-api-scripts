@@ -1,14 +1,3 @@
-var API_Meta = API_Meta || {};
-API_Meta.Supernotes = {
-    offset: Number.MAX_SAFE_INTEGER,
-    lineCount: -1
-}; {
-    try {
-        throw new Error('');
-    } catch (e) {
-        API_Meta.Supernotes.offset = (parseInt(e.stack.split(/\n/)[1].replace(/^.*:(\d+):.*$/, '$1'), 10) - (7));
-    }
-}
 
 // Supernotes_Templates can be called by other scripts. At this point ScriptCards is the only One Click script that does this.
 let Supernotes_Templates = {
@@ -39,6 +28,63 @@ let Supernotes_Templates = {
         whisperbuttonstyle: `style='display:inline-block; color:#bbb; background-color: transparent;padding: 0px; border: none'`,
         footer: ""
     },
+    
+    dark55: {
+        boxcode: `<div style='color: #fff; font-family: proxima-nova, "Proxima Nova", sans-serif !important; border-radius: 8px; display: block; text-align: left; font-size: 14px; padding: 5px; margin-bottom: 2px; font-weight:normal;  white-space: pre-wrap; background-image: url(https://storage.googleapis.com/roll20-cdn/advanced-sheets-production-9b1f7af9/dnd2024byroll20/assets/bg-img.jpg); background-color: #0b0b0b;'>`,
+        titlecode: `<div style='color:#fff; font-family: proxima-nova, "Proxima Nova", sans-serif !important; background-color:transparent; margin-right:3px; padding:3px; font-size:24px; line-height:26px;border-bottom: 1px solid #d72f2f; white-space: pre-wrap;'>`,
+        textcode: "</div><div><div style='padding:3px;'>",
+        buttonwrapper: `<div style='display:block; margin-top:15px; text-align: center; border-top: 1px solid #d72f2f;'>`,
+        buttonstyle: `style='display:inline-block; color:#e16363; font-weight:bold; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle:  `style='display:inline-block; color:#e16363; font-weight:bolder; background-color: transparent;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"proxima nova", sans-serif;'`,
+        buttondivider: ' | ',
+        handoutbuttonstyle: `style='display:inline-block; color:#e16363; font-weight:bolder; background-color: transparent;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"proxima nova", sans-serif;'`,
+        whisperStyle: `'background-color:#none; color:#ccc; display:block; padding:5px; margin-top:20px; border-top: 1px solid #d72f2f; font-weight:normal;'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#ccc; font-weight:bold; background-color: transparent;padding: 0px; border: none;`,
+        footer: ""
+    },
+
+    light55: {
+        boxcode: `<div style='color: #292218; font-family: proxima-nova, "Proxima Nova", sans-serif !important; border-radius: 8px; display: block; text-align: left; font-size: 14px; padding: 5px; margin-bottom: 2px; font-weight:normal;  white-space: pre-wrap; background-color: #eee;'>`,
+        titlecode: `<div style='color:#615139; font-family: proxima-nova, "Proxima Nova", sans-serif !important; font-weight:bold; background-color:transparent; margin-right:3px; padding:3px; font-size:24px; line-height:26px;border-bottom: 1px solid #8E5620; white-space: pre-wrap;'>`,
+        textcode: "</div><div><div style='padding:3px;'>",
+        buttonwrapper: `<div style='display:block; margin-top:15px; text-align: center; border-top: 1px solid #8E5620;'>`,
+        buttonstyle: `style='display:inline-block; color:#E16363; font-weight:bold; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle:  `style='display:inline-block; color:#E16363; font-weight:bold; background-color: transparent;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"proxima nova", sans-serif;'`,
+        buttondivider: ' | ',
+        handoutbuttonstyle: `style='display:inline-block; color:#E16363; font-weight:bold; background-color: transparent;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"proxima nova", sans-serif;'`,
+        whisperStyle: `'background-color:#F1ECE6; color:#292218; display:block; padding:5px; margin-top:20px; border-top: 1px solid #8E5620; font-weight:normal;'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#E16363; font-weight:bold; background-color: transparent;padding: 0px; border: none;`,
+        footer: ""
+    },
+    
+    roll20dark: {
+        boxcode: `<div style='color: #fff; border: 1px solid #000; background-image: linear-gradient(210deg, #4c2951, #0e0d49); background-color: transparent; display: block; text-align: left; font-size: 14px; padding: 5px; margin-bottom: 2px; font-family: "proxima nova", sans-serif; white-space: pre-wrap;'>`,
+        titlecode: `<div style='font-weight:bolder; color:#e7339d; background-color:transparent; margin-right:3px; padding:3px; font-size:24px; line-height:26px; font-family:"nunito black", nunito;>'>`,
+        textcode: "</div><div><div style='padding:3px;'>",
+        buttonwrapper: `<div style='display:block; margin-top:15px; text-align: center;'>`,
+        buttonstyle: `style='display:inline-block; color:#a980bd; font-weight:bold; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle:  `style='display:inline-block; color:#fff; font-weight:bolder; background-color: #e7339d;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"proxima nova", sans-serif; ;'`,
+        buttondivider: '',
+        handoutbuttonstyle: `style='display:inline-block; color:#fff; font-weight:bolder; background-color: #e7339d;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none;font-family:"nunito black", nunito;'`,
+        whisperStyle: `'background-color:#f9cce7; color:#111; display:block; padding:5px; margin-top:20px;'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#702c91; font-weight:bold; background-color: transparent;padding: 0px; border: none'`,
+        footer: ""
+    },
+
+    roll20light: {
+        boxcode: `<div style='color: #111; background-color: #eee; border: 1px solid #000; display: block; text-align: left; font-size: 14px; padding: 5px; margin-bottom: 2px; font-family: "proxima nova", sans-serif; white-space: pre-wrap;'>`,
+        titlecode: `<div style='font-weight:bolder; color:#e7339d; background-color:transparent; margin-right:3px; padding:3px; font-size:24px; line-height:26px; font-family:"Nunito Black", nunito;>'>`,
+        textcode: "</div><div><div style='padding:3px;'>",
+        buttonwrapper: `<div style='display:block; margin-top:15px; text-align: center;'>`,
+        buttonstyle: `style='display:inline-block; color:#702c91; font-weight:bold; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle:  `style='display:inline-block; color:#fff; font-weight:bolder; background-color: #e7339d;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"proxima nova", sans-serif; ;'`,
+        buttondivider: '',
+        handoutbuttonstyle: `style='display:inline-block; color:#fff; font-weight:bolder; background-color: #e7339d;border-radius: 4px; margin:4px; padding: 2px 6px 2px 6px; border: none; font-family:"Nunito Black", nunito;'`,
+        whisperStyle: `'background-color:#f9cce7; color:#111; display:block; padding:5px; margin-top:20px;'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#702c91; font-weight:bold; background-color: transparent;padding: 0px; border: none'`,
+        footer: ""
+    },
+
 
     lcars: {
         boxcode: `<div style='color: #fff; border: 1px solid #000; border-radius:16px 0px 0px 16px; background-color: black; background-image: linear-gradient(to bottom right, black,#111,black,#222,black); box-shadow: 0 0 3px #fff; display: block; text-align: left; font-size: 13px; padding: 5px; color:#fce5bb; margin-bottom: 2px; font-family: Tahoma, sans-serif; white-space: pre-wrap;'>`,
@@ -83,13 +129,13 @@ let Supernotes_Templates = {
     },
 
     gothic: {
-        boxcode: `<div style='color: #fff; background-image: url(https://i.imgur.com/cLCx0Ih.jpg); background-repeat: repeat; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 14px; padding: 12px 12px 12px 12px; margin-bottom: 2px; font-family: Palatino, serif; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: #fff; background-image: url(https://files.d20.io/images/459209465/bJ0zt44EhbkzDr-mo9X8lA/original.jpg); background-repeat: repeat; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 14px; padding: 12px 12px 12px 12px; margin-bottom: 2px; font-family: Palatino, serif; white-space: pre-wrap;'>`,
         titlecode: `<div style='font-weight:bold; color: #fff; background-color:#transparent; margin-bottom:0px; padding:3px;font-size: 18px; font-family: Luminari, palatino, Georgia, serif; text-align:center'>`,
-        textcode: `</div><img style='margin-bottom:12px;' src='https://i.imgur.com/j8SCVod.png'><div style='padding:3px; margin-bottom:0px; font-family: palatino, serif; text-shadow: 0 0 1px #000; line-height: 19px;'>`,
+        textcode: `</div><img style='margin-bottom:12px;' src='https://files.d20.io/images/459209460/b2DE-w5ANclivwN3EISjeQ/original.png'><div style='padding:3px; margin-bottom:0px; font-family: palatino, serif; text-shadow: 0 0 1px #000; line-height: 19px;'>`,
         buttonwrapper: `<div style='display:block; margin-top:12px;text-align:center;'>`,
         buttonstyle: `style='display:inline-block; color:#ccc; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block; color:#ccc; font-size:12px; font-weight:normal; background-color: transparent;padding: 0px; border: none;'`,
-        buttondivider: `<img style='margin:0px 4px 0px 4px; width:14px;' src='https://i.imgur.com/RGoRhcK.png'>`,
+        buttondivider: `<img style='margin:0px 4px 0px 4px; width:14px;' src='https://files.d20.io/images/459209528/6mdldZcTCKMNLwC1UHZ7Lw/original.png'>`,
         handoutbuttonstyle: `style='display:inline-block; color:#ccc; font-size:12px; font-weight:normal; background-color: transparent; padding: 0px; border: none;'`,
         whisperStyle: `'background-color:#2b2130; color:#ddd; display:block; border-width: 1px; border-style: solid; border-color:#a3a681; padding:5px'`,
         whisperbuttonstyle: `style='display:inline-block; color:#aaa; background-color: transparent;padding: 0px; border: none'`,
@@ -97,13 +143,13 @@ let Supernotes_Templates = {
     },
 
     western: {
-        boxcode: `<div style='color: #000; border: 1px solid #000; border-radius: 2px; box-shadow: 0px 0px 20px 0px #000 inset; background-image: url(https://i.imgur.com/GKuncRd.jpg); background-repeat: repeat; background-color: transparent; display: block; text-align: left; font-size: 16px; padding: 12px 10px 12px 10px; margin-bottom: 2px; font-family: "Times New Roman", serif; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: #000; border: 1px solid #000; border-radius: 2px; box-shadow: 0px 0px 20px 0px #000 inset; background-image: url(https://files.d20.io/images/459209462/iw8RdsL5EVwrQkXPVR5nRQ/original.jpg); background-repeat: repeat; background-color: transparent; display: block; text-align: left; font-size: 16px; padding: 12px 10px 12px 10px; margin-bottom: 2px; font-family: "Times New Roman", serif; white-space: pre-wrap;'>`,
         titlecode: `<div style='font-weight:bold; color: #932; background-color:#transparent; margin-bottom:0px; padding:3px;font-size: 22px;   font-family: Rye, "Times New Roman", serif; text-align:center'>`,
-        textcode: `</div><div style='text-align:center;'><img style='margin-bottom:12px;' src='https://i.imgur.com/fFFX0wW.png'></div><div style='padding:3px; margin-bottom:0px; font-family: "IM Fell DW Pica", "Times New Roman", serif; line-height: 19px;'>`,
+        textcode: `</div><div style='text-align:center;'><img style='margin-bottom:12px;' src='https://files.d20.io/images/459209467/C0vr5RYuiDwvdCfFJiXmCg/original.png'></div><div style='padding:3px; margin-bottom:0px; font-family: "IM Fell DW Pica", "Times New Roman", serif; line-height: 19px;'>`,
         buttonwrapper: `<div style='display:block; margin-top:12px;text-align:center;'>`,
         buttonstyle: `style='display:inline-block; color:#000; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block; color:#7e2d40; background-color: transparent;padding: 0px; border: none'`,
-        buttondivider: `<img style='margin:0px 4px 0px 4px; width:20px;' src='https://i.imgur.com/x41nAwF.png'>`,
+        buttondivider: `<img style='margin:0px 4px 0px 4px; width:20px;' src='https://files.d20.io/images/459209588/xw0q8Qvdx1MCsWHP1XNmnw/original.png'>`,
         handoutbuttonstyle: `style='display:inline-block; color:#7e2d40; background-color: transparent;padding: 0px; border: none'`,
         whisperStyle: `'background-color:#382d1d; color:#ebcfa9; font-style: italic; display:block; border-width: 1px; border-style: solid; border-color:#a3a681; padding:5px; margin-top:5px'`,
         whisperbuttonstyle: `style='display:inline-block; color:#fabe69; background-color: transparent;padding: 0px; border: none'`,
@@ -111,13 +157,13 @@ let Supernotes_Templates = {
     },
 
     dragon: {
-        boxcode: `<div style='color: #000; border: 1px solid #b5ac89; box-shadow: 2px 2px 4px #000, 0px 0px 20px 0px #d9bea0 inset; background-image: url(https://i.imgur.com/YoWsOow.jpg); background-size: auto; background-repeat: repeat-y;  background-color: #e6daae; display: block; text-align: left; font-size: 14px; line-height: 16px;padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: ""Times New Roman", serif; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: #000; border: 1px solid #b5ac89; box-shadow: 2px 2px 4px #000, 0px 0px 20px 0px #d9bea0 inset; background-image: url(https://files.d20.io/images/459209594/g3-JSA2fW8dUWSyWbIG3bQ/original.jpg); background-size: auto; background-repeat: repeat-y;  background-color: #e6daae; display: block; text-align: left; font-size: 14px; line-height: 16px;padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: ""Times New Roman", serif; white-space: pre-wrap;'>`,
         titlecode: `<div style='font-weight:bold; color: #0e3365; text-transform: uppercase; background-color:#transparent; margin-bottom:2px;  border-bottom: 2px solid #0e3365; padding:3px 3ps 0px 3px;font-size: 20px; font-family: Luminari,"times new roman", times, baskerville, serif; text-align:right'>`,
         textcode: `</div><div style='padding:3px; margin-bottom:0px; font-family: Georgia, serif; line-height: 19px;'>`,
         buttonwrapper: `<div style='display:block; margin-top:14px ;text-align:center;font-family: Luminari,"times new roman"'>`,
         buttonstyle: `style='display:inline-block; color:#0e3365; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block; color: #0e3365; font-size:14px; background-color: transparent;padding: 0px; border: none'`,
-        buttondivider: " &nbsp;&bull;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://i.imgur.com/x41nAwF.png'>`,
+        buttondivider: " &nbsp;&bull;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://files.d20.io/images/459209588/xw0q8Qvdx1MCsWHP1XNmnw/original.png'>`,
         handoutbuttonstyle: `style='display:inline-block; color: #0e3365; font-size:14px; background-color: transparent;padding: 0px; border: none'`,
         whisperStyle: `'display:block; border-width: 5px 0px 5px 0px; border-style: solid; border-color:#58170D; padding:5px; margin-top:9px;'`,
         whisperbuttonstyle: `style='display:inline-block; color:#0e3365; background-color: transparent;padding: 0px; border: none'`,
@@ -127,21 +173,35 @@ let Supernotes_Templates = {
 
 
     wizard: {
-        boxcode: `<div style='color: #000; border: 1px solid #b5ac89; box-shadow: 2px 2px 4px #000, 0px 0px 20px 0px #d9bea0 inset; background-image: url(https://i.imgur.com/fYJp37l.jpg); background-repeat: repeat; background-color: #e6daae; display: block; text-align: left; font-size: 14px; padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: "Times New Roman", serif; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: #000; border: 1px solid #b5ac89; box-shadow: 2px 2px 4px #000, 0px 0px 20px 0px #d9bea0 inset; background-image: url(https://files.d20.io/images/459209464/Gvxg3OZzRhp_4sK7NnZhXw/original.jpg); background-repeat: repeat; background-color: #e6daae; display: block; text-align: left; font-size: 14px; padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: "Times New Roman", serif; white-space: pre-wrap;'>`,
         titlecode: `<div style='font-weight:bold; color: #58170D; font-variant: small-caps; background-color:#transparent; margin-bottom:0px;  border-bottom: 2px solid #c9ad6a; padding:3px;font-size: 22px; font-family: "times new roman", times, baskerville, garamond, serif; text-align:left'>`,
         textcode: `</div><div style='padding:3px; margin-bottom:0px; font-family: Georgia, serif; line-height: 19px;'>`,
         buttonwrapper: `<div style='display:block; border-top: solid 1px #000; background-color: #E0E5C1; margin-top:12px ;text-align:center;font-family:arial, sans-serif'>`,
         buttonstyle: `style='display:inline-block; color:#58170D; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block; color: #000; font-size:12px; background-color: transparent;padding: 0px; border: none'`,
-        buttondivider: " &nbsp;&bull;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://i.imgur.com/x41nAwF.png'>`,
+        buttondivider: " &nbsp;&bull;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://files.d20.io/images/459209588/xw0q8Qvdx1MCsWHP1XNmnw/original.png'>`,
         handoutbuttonstyle: `style='display:inline-block; color: #000; font-size:12px; background-color: transparent;padding: 0px; border: none'`,
         whisperStyle: `'background-color:#E0E5C1; color:#000; display:block; border-width: 1px; border-width: 1px 0px 1px 0px; border-style: solid; border-color:#58170D; padding:5px'`,
         whisperbuttonstyle: `style='display:inline-block; color:#58170D; background-color: transparent;padding: 0px; border: none'`,
         footer: ""
     },
 
-    apoc: {
-        boxcode: `<div style='color: 000; background-image: url(https://i.imgur.com/vql1NqV.jpg); background-size: 100%; background-repeat: repeat-y; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 17px; padding: 0px; margin-bottom: 2px; font-family: "Shadows Into Light", Monaco,"Courier New", monospace; white-space: pre-wrap;'>`,
+path: {
+    boxcode: `<div style='color: #000; border: 1px solid #b5ac89; background-color: #f0ede8; box-shadow:inset 0 0 20px #9b8f79; display: block; text-align: left; font-size: 16px; padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: "Times New Roman", serif; white-space: pre-wrap;'>`,
+    titlecode: `<div style='font-weight:bold; color: #5e0000; font-variant: small-caps; background-color:#transparent; margin-bottom:0px;  border-bottom: 1px solid #000; padding:3px;font-size: 22px; text-transformation: all-caps; font-family: "gin", anton, impact, "Arial Bold Condensed", sans-serif; text-align:left'>`,
+    textcode: `</div><div style='padding:3px; margin-bottom:0px; font-family: "times new roman", Georgia, serif; line-height: 19px;'>`,
+    buttonwrapper: `<div style='display:block; background-color: transparent; margin-top:12px ;text-align:center;font-family:arial, sans-serif'>`,
+    buttonstyle: `style='display:inline-block; color:#5e0000; font-weight:bold; background-color: transparent; padding: 0px; border: none'`,
+    playerbuttonstyle: `style='display:inline-block; color: #eee; font-size:12px; background-color: #5e0000; padding: 0px 4px 0px 4px; border-style:solid; border-width: 2px 4px 2px 4px; border-color: #d9c484; text-transformation: all-caps; font-family: "gin", impact, "Arial Bold Condensed", sans-serif;'`,
+    buttondivider: " &nbsp;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://files.d20.io/images/459209588/xw0q8Qvdx1MCsWHP1XNmnw/original.png'>`,
+    handoutbuttonstyle: `style='display:inline-block; color: #eee; font-size:12px; background-color: #5e0000; padding: 0px 4px 0px 4px; border-style:solid; border-width: 2px 4px 2px 4px; border-color: #d9c484; text-transformation: all-caps; font-family: "gin", impact, "Arial Bold Condensed", sans-serif;'`,
+    whisperStyle: `'background-color:#dbd1bc; color:#000; display:block; border-width: 1px; margin-top:15px; padding:5px; font-size: 15px; font-family: "Good OT", arial, sans-serif;'`,
+    whisperbuttonstyle: `style='display:inline-block; color:#58170D; background-color: transparent; font-weight:bold; padding: 0px; border: none'`,
+    footer: ""
+},
+
+apoc: {
+        boxcode: `<div style='color: 000; background-image: url(https://files.d20.io/images/459209592/o4Ohe8PlNabBNbpXmyy09Q/original.jpg); background-size: 100%; background-repeat: repeat-y; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 17px; padding: 0px; margin-bottom: 2px; font-family: "Shadows Into Light", Monaco,"Courier New", monospace; white-space: pre-wrap;'>`,
         titlecode: `<div style='font-weight:bold; color: #000; background-color:transparent; margin:20px 24px 0px 24px; padding:12px 3px 8px 3px;font-size: 18px; font-family: "IM Fell DW Pica", verdana, tahoma, sans-serif; text-align:center'>`,
         textcode: `</div><div><div style='padding:0px 3px 0px 3px; margin:0px 24px 0px 24px; color: #000;font-family: "Shadows Into Light", Monaco,"Courier New", monospace; line-height: 26px;'>`,
         buttonwrapper: `<div style='display:block; margin-top:12px;text-align:center;'>`,
@@ -151,25 +211,25 @@ let Supernotes_Templates = {
         handoutbuttonstyle: `style='display:inline-block; color:#000; font-size:14px; font-weight:normal; background-color: transparent; padding: 0px; border: none;'`,
         whisperStyle: `'background-color:#403f3d; color:#ddd; display:block; padding:5px !important; margin:5px; font-family: "Shadows Into Light", Monaco,"Courier New", monospace !important; '`,
         whisperbuttonstyle: `style='display:inline-block; color:#bbb; background-color: transparent;padding: 0px; border: none'`,
-        footer: `<img style = 'margin: 0px !important; padding:0px;width:100%' src = 'https://i.imgur.com/ssWzyQy.png'>`
+        footer: `<img style = 'margin: 0px !important; padding:0px;width:100%' src = 'https://files.d20.io/images/459209596/RSmUyGMLL-vQ04zCmmWPGQ/original.png'>`
     },
     
     roman: {
-        boxcode: `<div style='color: 000; background-image: url(https://i.imgur.com/aSthlxE.png); background-size: 100%; background-repeat: repeat-y; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 17px; padding: 0px; margin-bottom: 2px; font-family: "Shadows Into Light", Monaco,"Courier New", monospace; white-space: pre-wrap;'><div style = 'display:block; text-align:center;'><img style='margin-bottom:-25px; margin-top:0px; text-align:center;' src='https://i.imgur.com/oS3hgTt.png'></div>`,
+        boxcode: `<div style='color: 000; background-image: url(https://files.d20.io/images/459209470/FuYxzu3hsKZZe7vP6czucg/original.png); background-size: 100%; background-repeat: repeat-y; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 17px; padding: 0px; margin-bottom: 2px; font-family: "Shadows Into Light", Monaco,"Courier New", monospace; white-space: pre-wrap;'><div style = 'display:block; text-align:center;'><img style='margin-bottom:-25px; margin-top:0px; text-align:center;' src='https://files.d20.io/images/459209530/dIxYg78Hg-J_cM6IC9AJcw/original.png'></div>`,
         titlecode: `<div style='font-weight:bold; color: #666; background-color:transparent; margin:20px 12px 0px 12px; padding:12px 3px 8px 3px;font-weight: 900; font-size: 24px; line-height:24px; text-transform: uppercase; text-shadow: -1px -1px rgba(0,0,0,0.5), 1px 1px rgba(255,255,255,0.5); font-family: "Crimson Text", times,"Times New Roman", serif; text-align:center'>`,
         textcode: `</div><div><div style='padding:0px 3px 0px 3px; margin:0px 12px 0px 12px; color: #333; font-weight: 900; font-size: 13px; text-transform: uppercase; text-shadow: -1px -1px rgba(0,0,0,0.25), 1px 1px rgba(255,255,255,0.5); font-family: "Crimson Text", times,"Times New Roman", serif; line-height: 20px;'>`,
         buttonwrapper: `<div style='display:block; margin: 12px -10px 0px -10px; text-align:center;'>`,
-        buttonstyle: `style='display:inline-block; color:#555; background-color: transparent;padding: 0px; border: none'`,
+        buttonstyle: `style='display:inline-block; color:#7c6f39; font-weight: bold; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block; color:#000; font-size:12px; font-weight:normal; background-color: transparent;padding: 0px; border: none;'`,
         buttondivider: " | ",
         handoutbuttonstyle: `style='display:inline-block; color:#000; font-size:12px; font-weight:normal; background-color: transparent; padding: 0px; border: none;'`,
-        whisperStyle: `'background-image: url(https://i.imgur.com/SkkPm0h.jpg); background-repeat: no-repeat; background-size: 100% 100%; background-color:#403f3d; color:#ddd; display:block; padding:8px !important; margin:5px 0px; text-shadow: none; line-height:16px;'`,
-        whisperbuttonstyle: `style='display:inline-block; color:#bbb; background-color: transparent;padding: 0px; border: none'`,
-        footer: `<img style = 'margin: 0px !important; padding:0px;width:100%' src = 'https://i.imgur.com/0h3lMRE.png'>`
+        whisperStyle: `'background-image: url(https://files.d20.io/images/459209597/cdZeKGAy2_NKcU1Wjkjeew/original.jpg); background-repeat: no-repeat; background-size: 100% 100%; background-color:#403f3d; color:#ddd; display:block; padding:8px !important; margin:5px 0px; text-shadow: none; line-height:16px;'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#bbaa55; font-weight: bolder !important; background-color: transparent;padding: 0px; border: none'`,
+        footer: `<img style = 'margin: 0px !important; padding:0px;width:100%' src = 'https://files.d20.io/images/459209476/2ievKCGQVkd4dB0n-lNV4Q/original.png'>`
     },
 
     notebook: {
-        boxcode: `<div style='color: 000; border-radius:10px; background-image: url(https://i.imgur.com/2tWlJSg.jpg); background-size: auto; background-repeat: repeat-y; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; line-height 16px; text-align: left; font-size: 14px; padding: 8px 8px 8px 30px; margin-bottom: 2px; font-family: "Patrick Hand", Monaco,"Courier New", monospace; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: 000; border-radius:10px; background-image: url(https://files.d20.io/images/459209466/589jHGhTwYfL3aaKtyRfNg/original.jpg); background-size: auto; background-repeat: repeat-y; background-color: transparent; display: block; box-shadow: 0 0 3px #fff; line-height 16px; text-align: left; font-size: 14px; padding: 8px 8px 8px 30px; margin-bottom: 2px; font-family: "Patrick Hand", Monaco,"Courier New", monospace; white-space: pre-wrap;'>`,
         titlecode: `<div style='font-weight:bold; font-style: italic; font-weight:bolder; color: #000; background-color:transparent; margin-bottom:0px; padding:3px;font-size: 20px; Monaco,"Courier New", monospace; text-align:center'>`,
         textcode: `</div><div><div style='padding:3px; margin:7px 0px 0px 10px; color: #000;font-family: "Patrick Hand", Monaco,"Courier New", monospace; line-height: 16px;'>`,
         buttonwrapper: `<div style='display:block; margin:12px 0px 0px -9px; text-align:center;'>`,
@@ -183,24 +243,65 @@ let Supernotes_Templates = {
     },
 
     steam: {
-        boxcode: `<div style='color: #000; background-image: linear-gradient(to bottom right,#e3b76f,#ebcc99,#b28f57); background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 14px; padding: 1px 10px 2px 10px; margin-top:30px; margin-bottom: 2px; font-family: 'Gill Sans', sans-serif; white-space: pre-wrap;'><div style = 'display:block; text-align:center;'><img style='margin-bottom:0px; margin-top:-30px; text-align:center;' src='https://i.imgur.com/NucuvsF.png'></div>`,
+        boxcode: `<div style='color: #000; background-image: linear-gradient(to bottom right,#e3b76f,#ebcc99,#b28f57); background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 14px; padding: 1px 10px 2px 10px; margin-top:30px; margin-bottom: 2px; font-family: 'Gill Sans', sans-serif; white-space: pre-wrap;'><div style = 'display:block; text-align:center;'><img style='margin-bottom:0px; margin-top:-30px; text-align:center;' src='https://files.d20.io/images/459209527/5g5sThb_gqMLy_GUtrfsPw/original.png'></div>`,
         titlecode: `<div style='font-weight:bold; color: #000; text-align:center; background-color:#transparent; margin-bottom:0px; padding:3px;font-size: 18px; font-family: 'Gill Sans', sans-serif; text-align:center'>`,
         textcode: "</div><div><div style='padding:3px;margin-bottom:0px;text-shadow: 0 0 1px #000;line-height:19px;font-family: 'Gill Sans', sans-serif;'>",
         buttonwrapper: `<div style='display:block; margin-top:12px;text-align:center;'>`,
         buttonstyle: `style='display:inline-block; color:#056b20; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block; color:#056b20; font-size:12px; font-weight:normal; background-color: transparent;padding: 0px; border: none;'`,
-        buttondivider: `<img style='margin:0px 4px 0px 4px; width:30px;' src='https://i.imgur.com/jiyBaoz.png'>`,
+        buttondivider: `<img style='margin:0px 4px 0px 4px; width:30px;' src='https://files.d20.io/images/459209526/yH-u99jJ6ozufcxqs6B1UA/original.png'>`,
         handoutbuttonstyle: `style='display:inline-block; color:#056b20; font-size:12px; font-weight:normal; background-color: transparent; padding: 0px; border: none;'`,
         whisperStyle: `'background-color:#2b2130; color:#fbfcf0; display:block; border-width: 1px; border-style: solid; border-color:#a3a681; padding:5px'`,
         whisperbuttonstyle: `style='display:inline-block; color:#fff; background-color: transparent;padding: 0px; border: none'`,
         footer: ""
     },
 
+    treasure: {
+        boxcode: `<div style='color: #eee;  background-image: linear-gradient(to bottom right,#e3b76f,#ebcc99,#b28f57); background-color: transparent; display: block; box-shadow: 0 0 3px #fff; text-align: left; font-size: 14px; padding: 1px 10px 2px 10px; margin-top:30px; margin-bottom: 2px; font-family: Tahoma, sans-serif; white-space: pre-wrap;'><div style = 'display:block; text-align:center;'><img style='margin-bottom:0px; margin-top:-30px; text-align:center;' src='https://files.d20.io/images/459209531/PE_vEh7o1tWVK-10KNAeHg/original.png'></div>`,
+        titlecode: `<div style='font-weight:bold; color: #401e00; text-align:center; background-color:#transparent; margin-bottom:0px; padding:3px;font-size: 18px; font-family: "Goblin One", sans-serif; text-align:center'>`,
+        textcode: "</div><div style='padding:3px;margin-bottom:0px;text-shadow: 0 0 1px #111;line-height:19px;color:#111;'>",
+        buttonwrapper: `<div style='display:block; margin-top:12px;text-align:center;'>`,
+        buttonstyle: `style='display:inline-block; color:#8a4100; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle: `style='display:inline-block; color:#634401; font-size:14px; font-weight:normal; background-color: transparent;padding: 0px; border: none;'`,
+        buttondivider: `<img style='margin:0px 4px 0px 4px; width:30px;' src='https://files.d20.io/images/459209461/emYYjkEI73UBCR4iXfTG9g/original.png'>`,
+        handoutbuttonstyle: `style='display:inline-block; color:#401e00; font-size:14px; font-weight:normal; background-color: transparent; padding: 0px; border: none;'`,
+        whisperStyle: `'background-color:#401e00; color:#eee; font-family: Tahoma, serif;  display:block; border-width: 1px; border-style: solid; border-color:#a3a681; margin-top:10px;padding:5px'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#e3b76f; background-color: transparent;padding: 0px; border: none'`,
+        footer: ""
+    },
+
+choices: {
+        boxcode: `<div style='color: #b98968; background-color: rgba(0, 0, 0, 0.8); box-shadow: 0px 0px 8px rgba(0, 0, 0, 0.8); display: block; text-align: left; font-size: 16px; padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: "minion", "minion pro", merriweather, baskerville, garamond, serif; white-space: pre-wrap;'>`,
+        titlecode: `<div style='font-weight:bold; color: #eee; background-color:#transparent; margin-bottom:0px; padding:3px;line-height: 28px; font-size: 24px; font-family: "minion", "minion pro", merriweather, baskerville, garamond, serif; text-align:Center'>`,
+        textcode: `</p></div><div style='padding:3px; color: #eee; margin-top:8px; margin-bottom:0px; font-family: "minion", "minion pro", merriweather, baskerville, garamond, serif;  line-height: 24px;'>`,
+        buttonwrapper: `<div style='display:block; color: #eada8d; background-image: linear-gradient(to bottom,#261d22,#472a53); background-color: transparent; margin:12px -12px -12px -12px; padding: 10px; text-align:center;font-family: "minion", "minion pro", merriweather, baskerville, garamond, serif;'>`,
+        buttonstyle: `style='display:inline-block; color:#eee; hover: yellow; background-color: transparent;padding: 0px; border: none; '`,
+        playerbuttonstyle: `style='display:inline-block; color: #eee; font-size:16px; font-family: "Minion", "Minion Pro", serif; background-color: transparent;padding: 0px; border: none'`,
+        buttondivider: " &nbsp;&FilledSmallSquare;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://files.d20.io/images/459209588/xw0q8Qvdx1MCsWHP1XNmnw/original.png'>`,
+        handoutbuttonstyle: `style='display:inline-block; color: #eee; font-size:16px; font-family: "Minion", "Minion Pro", serif; background-color: transparent;padding: 0px; border: none'`,
+        whisperStyle: `'background-image: linear-gradient(to bottom,#4b443d,#3f3732,#4b443d); background-color: transparent; color:#f8e8a6; display:block; border-width: 1px; border: 1px solid #4f4841; margin: 20px, -12px, 15px, -12px; padding:10px, 10px'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#eee; background-color: transparent;padding: 0px; border: none'`,
+        footer: ""
+},
+gate3: {
+        boxcode: `<div style='color: #b98968; background-image: linear-gradient(to bottom,#261f1a,#221e20,#392c33); background-color: transparent; border: 3px solid #815228; border-radius: 20px; box-shadow: 2px 2px 4px #000; display: block; text-align: left; font-size: 16px; padding: 12px 10px 8px 10px; margin-bottom: 2px; font-family: "Minion", "Minion Pro", serif; white-space: pre-wrap;'>`,
+        titlecode: `<div style='font-weight:bold; color: #eee; background-color:#transparent; margin-bottom:0px; padding:3px;line-height: 28px; font-size: 26px; font-family: "minion", "minion pro", times, baskerville, garamond, serif; text-align:left'>`,
+        textcode: `</div><div style='padding:3px; margin-top:8px; margin-bottom:0px; font-family: Georgia, serif; line-height: 19px;'>`,
+        buttonwrapper: `<div style='display:block; color: #bc8e1d; background-image: linear-gradient(to bottom,#261d22,#472a53); background-color: transparent; margin:12px -12px -12px -12px; padding: 10px; border-radius: 0px 0px 18px 18px; text-align:center;font-family: "Minion", "Minion Pro", serif;'>`,
+        buttonstyle: `style='display:inline-block; color:#eada8d; background-color: transparent;padding: 0px; border: none; '`,
+        playerbuttonstyle: `style='display:inline-block; color: #eee; font-size:16px; font-family: "Minion", "Minion Pro", serif; background-color: transparent;padding: 0px; border: none'`,
+        buttondivider: " &nbsp;&FilledSmallSquare;&nbsp; ", //`<img style='margin:0px 4px 0px 4px; width:20px;' src='https://files.d20.io/images/459209588/xw0q8Qvdx1MCsWHP1XNmnw/original.png'>`,
+        handoutbuttonstyle: `style='display:inline-block; color: #eee; font-size:16px; font-family: "Minion", "Minion Pro", serif; background-color: transparent;padding: 0px; border: none'`,
+        whisperStyle: `'background-image: linear-gradient(to bottom,#4b443d,#3f3732,#4b443d); background-color: transparent; color:#f8e8a6; display:block; border-width: 1px; border: 1px solid #4f4841; margin: 20px, -12px, 15px, -12px; padding:10px, 10px'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#eee; background-color: transparent;padding: 0px; border: none'`,
+        footer: ""
+},
+
 
     crt: {
-        boxcode: `<div style='color: #0eb350; font-weight: bold; border: 1px solid #0eb350; border-radius: 12px; background-image: url("https://i.imgur.com/DTYvEus.png"); background-image: repeat; background-color: #0a2b07; box-shadow: 0 0 3px #000; display: block; text-align: left; font-size: 18px; padding: 5px; margin-bottom: 2px; font-family: Monaco, monospace; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: #0eb350; font-weight: bold; border: 1px solid #0eb350; border-radius: 12px; background-image: url("https://files.d20.io/images/459209468/jLXM3JXfaD7FL36c6RFC4Q/original.png"); background-image: repeat; background-color: #0a2b07; box-shadow: 0 0 3px #000; display: block; text-align: left; font-size: 18px; padding: 5px; margin-bottom: 2px; font-family: Monaco, monospace; white-space: pre-wrap;'>`,
         titlecode: `<div style='color: #000; text-shadow: 0.5px 0.5px 0.5px #0a7a37; background-color: #0eb350; box-shadow: 0 0 3px #0eb350; display: block; text-align: left; font-size: 16px; padding: 5px; margin: 5px 3px 3px 3px; font-family: 'Courier New', monospace; white-space: pre-wrap;'>`,
-        textcode: "</div><div><div style='font-size: 14px !important; font-family: Monaco, monospace; padding:3px;'>",
+        textcode: "</div><div style='font-size: 14px !important; font-family: Monaco, monospace; padding:3px;'>",
         buttonwrapper: `<div style='display:block'>`,
         buttonstyle: `style='display:inline-block; color:#fff; background-color: transparent;padding: 0px; border: none'`,
         playerbuttonstyle: `style='display:inline-block;font-weight:bold; color:white; background-color: transparent;padding: 0px; border: none;font-size: 12px'`,
@@ -211,8 +312,22 @@ let Supernotes_Templates = {
         footer: ""
     },
 
+    news: {
+        boxcode: `<div style='color: #444; background-image: url("https://files.d20.io/images/459209532/psepbax2MooUvZ273m0BtQ/original.png"); background-image: repeat; box-shadow: 5px 5px 3px #000; display: block; text-align: justify; font-size: 18px; padding: 5px; margin-bottom: 2px; font-family: Monaco, monospace; white-space: pre-wrap;'>`,
+        titlecode: `<div style='color: #444; text-align:center; display: block; border: 0px 0px 1px 0px solid #444; font-size: 24px; padding: 5px; margin: 5px 3px 3px 3px; line-height:26px; font-family: Anton; text-transform: uppercase; white-space: pre-wrap;'>`,
+        textcode: `</div><div style='font-size: 16px !important; margin:5px 0px 5px 0px;  line-height:19px; font-family: "Times New Roman", serif; padding:3px;'>`,
+        buttonwrapper: `<div style='display:block'>`,
+        buttonstyle: `style='display:inline-block; color:#222; text-decoration:underline; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle: `style='display:inline-block;float:right; margin-top:5px; font-weight:bold; color:#444; background-color: transparent;padding: 0px; border: none;font-size: 12px'`,
+        buttondivider: ' ',
+        handoutbuttonstyle: `style='display:inline-block;float:left; margin-top:5px; font-weight:bold; color:#444; background-color: transparent;padding: 0px; border: none;font-size: 12px'`,
+        whisperStyle: `'background-color: rgba(0, 0, 0, 0.1); color:#444; font-size: 14px;font-family: arial, helvetica, sans-serif; padding:8px; display:block; border: 1px solid #444;'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#444; text-decoration:underline; background-color: transparent; padding: 0px; border: none'`,
+        footer: ""
+    },
+
     scroll: {
-        boxcode: `<div style='color: #000; background-image: url(https://i.imgur.com/8Mm94QY.png); background-size: 100% 100%; background-color: transparent; display: block; text-align: left; font-size: 14px; padding: 5px 8px 8px 5px; margin-bottom: 2px; font-family: 'Times New Roman', serif; white-space: pre-wrap;'>`,
+        boxcode: `<div style='color: #000; background-image: url(https://files.d20.io/images/459209486/IvS93nnQHpzNqcPwum44og/original.png); background-size: 100% 100%; background-color: transparent; display: block; text-align: left; font-size: 14px; padding: 5px 8px 8px 5px; margin-bottom: 2px; font-family: 'Times New Roman', serif; white-space: pre-wrap;'>`,
         titlecode: `<div style='color: #58170D; background-color: transparent: display: block; text-align: Center; line-height:24px; font-size: 24px; padding: 5px; margin: 5px 3px 0px 3px; font-family: Luminari,"Times New Roman", serif; white-space: pre-wrap;'>`,
         textcode: `</div><div><div style='text-align:center; font-size: 14px !important; font-family: "Times New Roman", serif; padding:3px;'>`,
         buttonwrapper: `<div style='display:block'>`,
@@ -223,6 +338,48 @@ let Supernotes_Templates = {
         whisperStyle: `'background-color:#58170d; color:#d9bf93; display:block; padding:5px'`,
         whisperbuttonstyle: `style='display:inline-block; color:#fce5bb; background-color: transparent;padding: 0px; border: none'`,
         footer: ""
+    },
+    
+    scroll2: {
+        boxcode: `<div style='color: #000; background-image: url(https://files.d20.io/images/459209540/G34O1t42pKh2eI9rffzolg/original.png); background-size: 100%; background-repeat: repeat-y; background-color: transparent; display: block; text-align: left; font-size: 14px; margin-top:30px; margin-bottom: 2px; padding:0px 5px 0px 5px;font-family: 'Gill Sans', sans-serif; white-space: pre-wrap;'><div style = 'display:block; text-align:center;'><img style='margin-bottom:0px; margin-top:-30px; text-align:center;  background-size: 100%; ' src='https://files.d20.io/images/459209533/McHJox7DYx1h7_OkBsQObw/original.png'></div>`,
+        titlecode: `<div style='color: #58360d; background-color: transparent: display: block; text-align: Center; line-height:24px; font-size: 24px; padding: 5px 15px 5px 10px; margin: 0px 3px 0px 3px; font-family: "Kaushan Script", Luminari,"Times New Roman", serif; white-space: pre-wrap;'>`,
+        textcode: `</div><div><div style='text-align:center; font-size: 14px !important; line-height: 18px; font-family: "Della Respira", "Patrick Hand", Times New Roman", serif; padding:3px 20px 3px 20px;'>`,
+        buttonwrapper: `<div style='display:block font-size: 14px !important; '>`,
+        buttonstyle: `style='display:inline-block; color:#58170D; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle: `style='display:inline-block; font-size: 14px !important; color:#58170D; background-color: transparent;padding: 0px; border: none'`,
+        buttondivider: ' | ',
+        handoutbuttonstyle: `style='display:inline-block; font-size: 14px !important; color:#58170D; background-color: transparent;padding: 0px; border: none'`,
+        whisperStyle: `'background-color:#241605; color:#eee; box-shadow: 0px 0px 5px 5px #241605; display:block; border-radius:15px; padding:5px; margin: 15px 5px 10px 5px'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#fcdd6d; background-color: transparent;padding: 0px; border: none'`,
+        footer: `<img style = 'margin: 0px !important; padding:0px; position:relative; top:9px; width:100%' src = 'https://files.d20.io/images/459209591/d_akXh9AwqutbUN1x1nsIQ/original.png'>`
+    },
+    
+    vault: {
+        boxcode: `<div style='color: #111; background-image: url(https://files.d20.io/images/459209599/XOj4c3B1Y9bOiNteobKe3Q/original.png); background-size: 100%; background-repeat: repeat-y; background-color: transparent; display: block;  text-shadow: 3px 3px 15px #74a4dc, -3px -3px 15px #74a4dc, 3px -3px 15px #74a4dc, -3px 3px 15px #74a4dc; text-align: left; font-size: 14px;  margin-bottom: 2px; padding:10px 5px 5px 5px;font-family: 'Contrail One', sans-serif; white-space: pre-wrap;'>`,
+        titlecode: `<div style='color: #111; background-color: #transparent; background-image: url(https://files.d20.io/images/459209469/UA2E7Vyf-kncA8k1jUuyAg/original.png);  border-radius:3px; display: block; text-align: Center; text-shadow: none; line-height:24px; font-size: 24px; padding: 5px 15px 5px 10px; margin: -5px 0px 15px 0px; font-style:bold; font-family: "Contrail One", serif; white-space: pre-wrap;'>`,
+        textcode: `</div><div><div style='text-align:left; font-size: 14px !important; line-height: 20px; font-family: "Contrail One","Della Respira", "Patrick Hand", Times New Roman", serif; padding:3px 20px 3px 20px;'>`,
+        buttonwrapper: `<div style='display:block; font-size: 15px !important; text-align:center; margin:0px -15px 0px -15px;'>`,
+        buttonstyle: `style='display:inline-block; color:#111; text-decoration: underline; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle:  `style='display:inline-block; font-size: 15px !important; color:#fef265; text-shadow: 2px 2px 2px #111; background-color: transparent;padding: 0px; border: none'`,
+        buttondivider: `&nbsp; <img style='margin:0px 4px 0px 4px; width:30px;' src='https://files.d20.io/images/459209455/QovgYK36q9RuOE2Lv0d2JQ/original.png'> &nbsp;`,
+        handoutbuttonstyle: `style='display:inline-block; font-size: 15px !important; color:#fef265; text-shadow: 2px 2px 2px #111;background-color: transparent;padding: 0px; border: none'`,
+        whisperStyle: `'background-color: #transparent; background-image: url(https://files.d20.io/images/459209469/UA2E7Vyf-kncA8k1jUuyAg/original.png; color:#111; display:block;  text-shadow: none; text-align:center; font-family: "Contrail One"; border-radius:3px; padding:5px; margin: 15px -20px 10px -20px'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#284a73; background-color: transparent;padding: 0px; border: none'`,
+        footer: ``
+    },
+    
+    osrblue: {
+        boxcode: `<div style='color: #333; background-image: url(https://files.d20.io/images/459209456/3MxudvaBU_ZNiVqfym2f9Q/original.png); box-shadow:inset 0 0 70px #f4f2db, 2px 2px 5px #111; background-size: 25%; background-repeat: repeat; background-color: transparent; display: block; font-weight: bolder; text-align: left; font-size: 14px;  margin-bottom: 2px; padding:10px 5px 5px 5px; font-family: "Courier One", courier , sans-serif; white-space: pre-wrap;'>`,
+        titlecode: `<div style='color: #729aa5; background-color: transparent;  border-radius:3px; display: block; text-align: Center; line-height:24px; font-size: 24px; padding: 5px 15px 5px 10px; margin: -5px 0px 3px 0px; font-style:bold; font-family: Anton, serif; white-space: pre-wrap;'>`,
+        textcode: `</div><div style='display:inline-block; text-align:left; font-size: 14px !important; line-height: 20px; font-weight: bolder; font-family: "Courier One", courier, "Della Respira", "Patrick Hand", Times New Roman", serif; padding:3px 20px 3px 20px;'>`,
+        buttonwrapper: `<div style='display:block !important; font-size: 14px !important; text-align:center; margin:0px -20px 0px -20px;'>`,
+        buttonstyle: `style='display:inline-block !important; color:#333; text-decoration: underline; background-color: transparent;padding: 0px; border: none'`,
+        playerbuttonstyle:  `style='display:inline-block; font-size: 14px !important; color:#333; text-decoration: underline; background-color: transparent;padding: 0px; border: none'`,
+        buttondivider: `|`,
+        handoutbuttonstyle: `style='display:inline-block; font-size: 14px !important; color:#333; text-decoration: underline; background-color: transparent;padding: 0px; border: none'`,
+        whisperStyle: `'background-color: #729aa5; color:#eee; display:block; text-align:center; font-family: "Arial"; padding:5px; margin: 15px -20px 10px -20px'`,
+        whisperbuttonstyle: `style='display:inline-block; color:#eee; text-decoration: underline;  background-color: transparent;padding: 0px; border: none'`,
+        footer: ``
     }
 
 };
@@ -244,6 +401,324 @@ on('ready', function() {
 });
 
 on('ready', () => {
+    
+    
+    /* =========================================================
+ * Supernotes Help Handout Builder
+ * ========================================================= */
+
+const buildSupernotesHelp = () => {
+
+    const HANDOUT_NAME = "Help: Supernotes";
+    const HANDOUT_AVATAR = "https://files.d20.io/images/470559564/QxDbBYEhr6jLMSpm0x42lg/original.png?1767857147"; // change if desired
+
+const helpHtml = `
+<h1>Supernotes</h1>
+<p><span style="font-weight:normal;">Documentation for v.${version}</span></p>
+
+<hr>
+
+<h2>Overview</h2>
+
+<p>
+Supernotes pulls content from a token’s <em>GM Notes</em> field and from other character fields not normally accessible to macros.
+If a token represents a character, you may retrieve:
+</p>
+
+<ul>
+<li>Character GM Notes</li>
+<li>Character Bio</li>
+<li>Character Avatar</li>
+<li>Bio images (single, indexed, or all)</li>
+<li>Token tooltip</li>
+<li>Token image</li>
+</ul>
+
+<p>
+Notes may be whispered to the GM, sent to all players, whispered to the sender, or written directly to a named handout.
+A footer button may optionally appear on GM whispers, allowing the note to be forwarded to players.
+</p>
+
+<p>
+Images, API command buttons, links, markdown image syntax <code>[x](imageURL)</code>, and most special characters pass through correctly in both chat and handouts.
+</p>
+
+
+<p><strong>Special Control Character for Inline GMnotes</strong></p>
+<strong>-----</strong></p>
+<p>Five dashes placed in the gmnotes of a token indicate that any following content is trested as gm-only text when sent to chat.
+</p>
+
+<hr>
+
+<h2>Commands</h2>
+
+<p><strong>!gmnote</strong> 
+Whispers note to GM.</p>
+
+<p><strong>!pcnote</strong> 
+Sends note to all players.</p>
+
+<p><strong>!selfnote</strong> 
+Whispers note to the command sender.</p>
+
+<hr>
+
+<h2>Parameters</h2>
+
+<h3>Sources</h3>
+<ul>
+<li><strong>--token</strong>  
+Pull from selected token GM Notes (default). Token does not require a character.</li>
+
+<li><strong>--charnote</strong>  
+Pull from represented character GM Notes.</li>
+
+<li><strong>--bio</strong>  
+Pull from character Bio field.</li>
+
+<li><strong>--avatar</strong>  
+Return character Avatar image.</li>
+
+<li><strong>--image</strong>  
+Return first Bio image.</li>
+
+<li><strong>--images</strong>  
+Return all Bio images.</li>
+
+<li><strong>--image[number]</strong>  
+Return indexed Bio image (e.g. --image1, --image2).</li>
+
+<li><strong>--tooltip</strong>  
+Return selected token tooltip.</li>
+
+<li><strong>--tokenimage</strong>  
+Return selected token image.</li>
+
+<li><strong>--card</strong>  
+Return token image and gmnotes in one report.</li>
+
+</ul>
+
+<h3>Options</h3>
+
+<ul>
+<li><strong>--notitle</strong>  
+Suppress title in chat output. May be added to any command in any order.</li>
+
+<li><strong>--idTOKENID</strong>  
+Read notes from specific token ID. No space after --id. Example: <code>!gmnote --id-1234567890abcdef</code></li>
+
+<li><strong>--handout|Handout Name|</strong>  
+Send output to named handout instead of chat.  
+Creates the handout if it does not exist.  
+Content above the automatic horizontal rule remains persistent.</li>
+
+
+<li><strong>--help</strong>  
+Displays help.</li>
+
+<li><strong>--config</strong>  
+Opens configuration dialog.</li>
+</ul>
+
+<hr>
+
+<h2>Examples</h2>
+
+<pre><code>!pcnote --bio</code></pre>
+<p>Sends selected character Bio to all players.</p>
+
+<pre><code>!gmnote --charnote</code></pre>
+<p>Whispers character GM Notes to GM.</p>
+
+<pre><code>!pcnote --image --notitle</code></pre>
+<p>Sends first image without revealing title.</p>
+
+<hr>
+
+<h2>Templates</h2>
+
+<p>
+Add a template using:
+</p>
+
+<pre><code>--template|templatename</code></pre>
+
+<p>
+Example:
+</p>
+
+<pre><code>!gmnote --template|crt
+!pcnote --template|notebook --bio
+!pcnote --template|faraway --tokenimage</code></pre>
+
+<p>
+All templates include inline buttons and support Send to Players and Make Handout.
+Handouts use Roll20’s native styling for cross-platform reliability.
+</p>
+
+<hr>
+
+<h3>Available Templates</h3>
+
+<table style="width:100%; border-collapse:collapse; text-align:center;" border="1">
+<tr>
+<td><strong>generic</strong><div style="height:56px;">Just the facts, Ma'am. Nothing fancy here.</div><img src="https://files.d20.io/images/476231246/MaSnkvfTSYeLPhB1k1eFIw/original.png?1771312278"></td>
+<td><strong>dark</strong><div style="height:56px;">As previous, but in reverse.</div><img src="https://files.d20.io/images/476231238/FXv82QZA8nwQwK2caOafXQ/original.png?1771312271"></td>
+<td><strong>crt</strong><div style="height:56px;">Retro greenscreen for hacking and cyberpunk. Or for reports on that xenomorph hiding on your ship.</div><img src="https://files.d20.io/images/476231240/xlxLWtDh3sZsLiaTmZdDvw/original.png?1771312272"></td>
+</tr>
+
+<tr>
+<td><strong>notebook</strong><div style="height:56px;">You know, for kids. Who like to ride bikes. Maybe they attend a school and solve mysteries.</div><img src="https://files.d20.io/images/476232399/DDyCwJrsCrDzxszjfuIqGQ/original.png?1771314689"></td>
+<td><strong>gothic</strong><div style="height:56px;">Classic noire horror for contending with Universal monsters or maybe contending with elder gods.</div><img src="https://files.d20.io/images/476231248/eU24AoZbEVnq11joMJbO_w/original.png?1771312278"></td>
+<td><strong>apoc</strong><div style="height:56px;">Messages scrawled on a wall. Crumbling and ancient, like the world that was.</div><img src="https://files.d20.io/images/476231241/HM9xFCyKe-mQQMHoA9QV0A/original.png?1771312274"></td>
+</tr>
+
+<tr>
+<td><strong>scroll</strong><div style="height:56px;">High fantasy. Or low fantasy—we don't judge.</div><img src="https://files.d20.io/images/476231262/KEWXfStDBX82ce_PXgC4IA/original.png?1771312292"></td>
+<td><strong>scroll2</strong><div style="height:56px;">An alternative to scroll, thats even scrollier.</div><img src="https://files.d20.io/images/476231263/fJqZlxUUL2wMtELdlNv0vA/original.png?1771312291"></td>
+<td><strong>lcars</strong><div style="height:56px;">For opening hailing frequencies and to boldly split infinitives that no one has split before!</div><img src="https://files.d20.io/images/476231251/ZGlO2nETmK7GdrkY1zumnQ/original.png?1771312280"></td>
+</tr>
+
+<tr>
+<td><strong>faraway</strong><div style="height:56px;">No animated title crawl, but still has that space wizard feel.</div><img src="https://files.d20.io/images/476231245/lY3_AuI9XmbogxHBhnQrEQ/original.png?1771312276"></td>
+<td><strong>steam</strong><div style="height:56px;">Gears and brass have changed my life.</div><img src="https://files.d20.io/images/476231264/woEpZs-31xlsK8SnAVmZ1Q/original.png?1771312292"></td>
+<td><strong>western</strong><div style="height:56px;">Return with us now to those thrilling days of yesteryear.</div><img src="https://files.d20.io/images/476231271/aDY3SfSfpbggLzIgCi-g9g/original.png?1771312299"></td>
+</tr>
+
+<tr>
+<td><strong>dragon</strong><div style="height:56px;">Three-fivey style</div><img src="https://files.d20.io/images/476231237/90_t4YIPvWhSaZPdytxLGA/original.png?1771312272"></td>
+<td><strong>wizard</strong><div style="height:56px;">A fifth edition of templates.</div><img src="https://files.d20.io/images/476231274/GA3WOxhk4ZBINMO_l93low/original.png?1771312299"></td>
+<td><strong>strange</strong><div style="height:56px;">Other kids who ride bikes and play D&amp;D.</div><img src="https://files.d20.io/images/476231265/2P75LynFj6QfgIQvXiA3Ow/original.png?1771312292"></td>
+</tr>
+
+<tr>
+<td><strong>gate3</strong><div style="height:56px;">For folks who like the GOTY based on D&amp;D.</div><img src="https://files.d20.io/images/476231247/gVC235_6Fgn4XCyCJfn-hg/original.png?1771312279"></td>
+<td><strong>choices</strong><div style="height:56px;">A second gate-y style, suitable for for the same crowd.</div><img src="https://files.d20.io/images/476231239/CbVwgDupLta21aSna-ntSw/original.png?1771312270"></td>
+<td><strong>roll20light</strong><div style="height:56px;">for when you want your notes to have the feeling of authority</div><img src="https://files.d20.io/images/476231259/iTXk_nSdNYvTWLIV9KubSA/original.png?1771312286"></td>
+</tr>
+
+<tr>
+<td><strong>roll20dark</strong><div style="height:56px;">As before, but.... dark</div><img src="https://files.d20.io/images/476231258/DCdbh_mFj3LtnMxmwj3FwA/original.png?1771312287"></td>
+<td><strong>news</strong><div style="height:56px;">Extra! Extra! Read all about it! The ink bleeds through from the other side of the newsprint.</div><img src="https://files.d20.io/images/476231254/Qkrunhj637kmQ3l3BKFtMw/original.png?1771312282"></td>
+<td><strong>treasure</strong><div style="height:56px;">For listing all that loot.</div><img src="https://files.d20.io/images/476231268/7B11wl4kxn41lv8CtoXG3Q/original.png?1771312294"></td>
+</tr>
+
+<tr>
+<td><strong>vault</strong><div style="height:56px;">A comforting style for sheltered people.</div><img src="https://files.d20.io/images/476231270/orY8UFw30iCPkZOvgPDIrA/original.png?1771312299"></td>
+<td><strong>path</strong><div style="height:56px;">A style that works well with PF2 Adventure Paths</div><img src="https://files.d20.io/images/476231257/lFaSgWDZJivDtn9WkogS5w/original.png?1771312286"></td>
+<td><strong>osrblue</strong><div style="height:56px;">Gygax-approved. Maybe. The graph paper even has yellowed edges</div><img src="https://files.d20.io/images/476231255/mpuSIYbfrYnCR9cxwJeK7g/original.png?1771312285"></td>
+</tr>
+
+<tr>
+<td><strong>roman</strong><div style="height:56px;">Hail Caesar!</div><img src="https://files.d20.io/images/476231260/GEUPPczk_lEx9JE6wxq0Cw/original.png?1771312288"></td>
+<td><strong>dark55</strong><div style="height:56px;">A style to complement the D&D 5.5e (2024) Sheet dark mode</div><img src="https://files.d20.io/images/485186667/f0H5QuQv4KDT9Lm8VZnzgA/original.png?1777483966"></td>
+<td><strong>light55</strong><div style="height:56px;">A style to complement the D&D 5.5e (2024) Sheet light mode</div><img src="https://files.d20.io/images/485186668/7F7nWgCIRPfs1twOmiFUMw/original.png?1777483966"></td>
+</tr>
+</table>
+
+<hr>
+
+<h2>Configuration</h2>
+
+<p>
+On installation, Supernotes defaults to the Default roll template.
+The configuration dialog allows you to:
+</p>
+
+<ul>
+<li>Select a sheet roll template</li>
+<li>Toggle the “Send to Players” footer button</li>
+</ul>
+
+<p>
+Supported sheet templates include:
+</p>
+
+<ul>
+<li>Default Template</li>
+<li>D&amp;D 5th Edition by Roll20</li>
+<li>5e Shaped</li>
+<li>Pathfinder by Roll20</li>
+<li>Pathfinder Community</li>
+<li>Pathfinder 2e by Roll20</li>
+<li>Starfinder</li>
+</ul>
+
+<hr>
+
+<h3>Troubleshooting</h3>
+
+<p>
+If you experience template issues or configuration problems, you may use the buttons below to restore default behavior or re-open the configuration dialog.
+</p>
+
+<div style="margin:10px 0;">
+
+
+<a href="!gmnote --config|default"
+style="display:inline-block;
+padding:6px 10px;
+margin-right:8px;
+background:#444;
+color:#FFF;
+text-decoration:none;
+border-radius:4px;">
+Restore Default Template
+</a>
+
+<a href="!gmnote --config"
+style="display:inline-block;
+padding:6px 10px;
+background:#666;
+color:#FFF;
+text-decoration:none;
+border-radius:4px;">
+Re-Run Configuration
+</a>
+
+</div>
+
+<p style="font-size:0.9em;">
+<em>Restore Default Template</em> resets Supernotes to the Default roll template.<br>
+<em>Re-Run Configuration</em> opens the configuration dialog to select a sheet template and toggle footer options.
+</p>
+
+`;
+
+
+    // Find existing handout
+    let handout = findObjs({
+        _type: "handout",
+        name: HANDOUT_NAME
+    })[0];
+
+    // Create if missing
+    if (!handout) {
+        handout = createObj("handout", {
+            name: HANDOUT_NAME,
+            archived: false
+        });
+    }
+
+    // Always overwrite content + avatar
+    handout.set({
+        notes: helpHtml,
+        avatar: HANDOUT_AVATAR
+    });
+
+    const link = `http://journal.roll20.net/handout/${handout.get("_id")}`;
+
+    const box =
+        `<div style="background:#111; padding:10px; border:1px solid #555; border-radius:6px; color:#eee;">` +
+        `<div style="font-size:110%; font-weight:bold; margin-bottom:5px;">Supernotes Help</div>` +
+        `<a href="${link}" target="_blank" style="color:#00d4ff; font-weight:bold;">Open Help Handout</a>` +
+        `</div>`;
+
+    sendChat("Supernotes", `/w gm ${box}`, null, { noarchive: true });
+};
+
 
     function parseMarkdown(markdownText) {
         const htmlText = markdownText
@@ -261,22 +736,70 @@ on('ready', () => {
     }
 
 function cleanText(text,buttonStyle){
-                            text = ((undefined !== text) ? text.replace(/\[([^\]]*?)\]\(([^\)]*?)\)(?<!\.jpg\)|\.png\)|\.gif\)|\.webm\)|\.jpeg\))/gim, "<a " + buttonStyle + "href='$2'>$1</a>").replace(/<p>/gm, "").replace(/<\/p>/gm, "<BR>").replace("padding:5px'></div><div>", "padding:5px'>") : "");
+                            text = ((undefined !== text) ? text.replace(/\[([^\]]*?)\]\(([^\)]*?)\)(?<!\.jpg\)|\.png\)|\.gif\)|\.webm\)|\.webp\)|\.jpeg\))/gim, "<a " + buttonStyle + "href='$2'>$1</a>").replace(/<p>/gm, "").replace(/<\/p>/gm, "<BR>").replace("padding:5px'></div><div>", "padding:5px'>") : "");
                         text = text.replace('<a href=\"http://journal.roll20.net', '<a ' + buttonStyle + ' href=\"http://journal.roll20.net').replace('<a href=\"https://app.roll20.net', '<a ' + buttonStyle + ' href=\"https://app.roll20.net');
                         text = text.replace('<a href=\"http', '<a ' + buttonStyle + ' href=\"http');
+                        text = text    // Convert real newline characters to <BR>
+    .replace(/\r?\n+/g, "<BR>")
+    // Normalize mixed <br>, <br/>, <BR/> variations to <BR>
+    .replace(/<\s*br\s*\/?\s*>/gi, "<BR>")
+    // Remove accidental duplicate <BR><BR><BR> etc
+    .replace(/(<BR>\s*){2,}/g, "<BR>")
+    .trim();
+                        
 return text;
 }
 
 
+
     const decodeUnicode = (str) => str.replace(/%u[0-9a-fA-F]{2,4}/g, (m) => String.fromCharCode(parseInt(m.slice(2), 16)));
 
-    const version = '0.2.2';
-    log('Supernotes v' + version + ' is ready! --offset ' + API_Meta.Supernotes.offset + 'To set the template of choice or to toggle the send to players option, Use the command !gmnote --config');
+    const version = '0.2.8';
+    log('Supernotes v' + version + ' is ready!To set the template of choice or to toggle the send to players option, Use the command !gmnote --config');
+//Changelog
+// 0.2.8 Added webp support
+// 0.2.7 Added Templates for 2024 sheet, Dark and Light
+// 0.2.6 Reworked and updated Help system to use handout. Fixed logic issue Card output.
+// 0.2.5 fixed trailing space problem in command line, fixed linebreak issue.
+
+
+
 
     on('chat:message', function(msg) {
         if ('api' === msg.type && msg.content.match(/^!(gm|pc|self)note\b/)) {
             let match = msg.content.match(/^!gmnote-(.*)$/);
 let selectedObject = msg.selected;
+
+//################## EXPERIMENTAL TO GET TOKEN ID FROM SUPPLIED VALUE
+if(msg.content.includes("--token|")){
+    virtualTokenID = msg.content.split(/--token\|/)[1].split(/\s/)[0];
+sendChat ("notes","success. Virtual token id is " + virtualTokenID);
+    if (virtualTokenID.length !== 20 && virtualTokenID.charAt(0) !== "-"){
+        sendChat ("notes","this is not a token id :" + virtualTokenID);
+        sendChat ("notes","player page id :" + Campaign().get("playerpageid"));
+        
+         selectedObject = findObjs({
+            _type: "graphic",
+            _id: virtualTokenID,
+        });
+        log ("selectedObject is " + selectedObject);
+       // selectedObject = theToken[0];
+    }
+    if (selectedObject){
+    sendChat ("notes", "number of 'selected' objects is " +selectedObject.length);
+    } else{
+    sendChat ("notes", "no passed value");
+    }
+//sendChat ("notes","virtual ID is " + selectedObject[0].get("_id"));
+}
+//################## EXPERIMENTAL TO GET TOKEN ID FROM SUPPLIED VALUE
+
+
+
+
+
+
+
             //define command                     
             let command = msg.content.split(/\s+--/)[0];
             let sender = msg.who;
@@ -293,7 +816,7 @@ let selectedObject = msg.selected;
             }
 
             let secondOption = '';
-            let args = msg.content.split(/\s+--/);
+            let args = msg.content.trim().split(/\s+--/);
 
             let customTemplate = '';
             let option = '';
@@ -310,29 +833,6 @@ let selectedObject = msg.selected;
             let templates = Supernotes_Templates;
 
 
-//################## EXPERIMENTAL TO GET TOKEN ID FROM SUPPLIED VALUE
-if(msg.content.includes("--token|")){
-    virtualTokenID = msg.content.split(/--token\|/)[1].split(/\s/)[0];
-
-    if (virtualTokenID.length !== 20 && virtualTokenID.charAt(0) !== "-"){
-        sendChat ("notes","this is not a token id :" + virtualTokenID);
-        sendChat ("notes","player page id :" + Campaign().get("playerpageid"));
-        
-        let theToken = findObjs({
-            _type: "graphic",
-            name: virtualTokenID,
-            _pageid: Campaign().get("playerpageid")
-        });
-        selectedObject = theToken;
-    }
-    
-sendChat ("notes","virtual ID is " + selectedObject[0].get("_id"));
-//sendChat ("notes","real selected token is " + virtualTokenID);
-
-
-//msg.selected[0]._id = virtualTokenID;
-
-}
 
 
             function sendMessage(whom, messagePrefix, template, title, theText, message, tokenID, playerButton, handoutButton) {
@@ -360,8 +860,23 @@ sendChat ("notes","virtual ID is " + selectedObject[0].get("_id"));
                             case "dark":
                                 chosenTemplate = templates.dark;
                                 break;
+                            case "roll20light":
+                                chosenTemplate = templates.roll20light;
+                                break;
+                            case "roll20dark":
+                                chosenTemplate = templates.roll20dark;
+                                break;
                             case "scroll":
                                 chosenTemplate = templates.scroll;
+                                break;
+                            case "scroll2":
+                                chosenTemplate = templates.scroll2;
+                                break;
+                            case "vault":
+                                chosenTemplate = templates.vault;
+                                break;
+                            case "osrblue":
+                                chosenTemplate = templates.osrblue;
                                 break;
                             case "lcars":
                                 chosenTemplate = templates.lcars;
@@ -384,17 +899,38 @@ sendChat ("notes","virtual ID is " + selectedObject[0].get("_id"));
                             case "wizard":
                                 chosenTemplate = templates.wizard;
                                 break;
+                            case "path":
+                                chosenTemplate = templates.path;
+                                break;
+                            case "treasure":
+                                chosenTemplate = templates.treasure;
+                                break;
                             case "steam":
                                 chosenTemplate = templates.steam;
                                 break;
+                            case "gate3":
+                                chosenTemplate = templates.gate3;
+                                break;
+                            case "choices":
+                                chosenTemplate = templates.choices;
+                                break;
                             case "apoc":
                                 chosenTemplate = templates.apoc;
+                                break;
+                            case "news":
+                                chosenTemplate = templates.news;
                                 break;
                             case "roman":
                                 chosenTemplate = templates.roman;
                                 break;
                             case "notebook":
                                 chosenTemplate = templates.notebook;
+                                break;
+                            case "dark55":
+                                chosenTemplate = templates.dark55;
+                                break;
+                            case "light55":
+                                chosenTemplate = templates.light55;
                                 break;
                             case "bob":
                                 break;
@@ -451,11 +987,10 @@ whisper= whisper.replace(/<\/span><BR>/i,"")
 
 
                     } else {
-                        playerButton = ((undefined !== playerButton) ? playerButton.replace(/\[([^\]]*?)\]\(([^\)]*?)\)(?<!\.jpg\)|\.png\)|\.gif\)|\.webm\)|\.jpeg\))/gim, "<a " + buttonstyle + "href='$2'>$1</a>") : "");
-                        handoutButton = ((undefined !== handoutButton) ? handoutButton.replace(/\[([^\]]*?)\]\(([^\)]*?)\)(?<!\.jpg\)|\.png\)|\.gif\)|\.webm\)|\.jpeg\))/gim, "<a " + buttonstyle + "href='$2'>$1</a>") : "");
+                        playerButton = ((undefined !== playerButton) ? playerButton.replace(/\[([^\]]*?)\]\(([^\)]*?)\)(?<!\.jpg\)|\.png\)|\.gif\)|\.webm\)|\.webp\)|\.jpeg\))/gim, "<a " + buttonstyle + "href='$2'>$1</a>") : "");
+                        handoutButton = ((undefined !== handoutButton) ? handoutButton.replace(/\[([^\]]*?)\]\(([^\)]*?)\)(?<!\.jpg\)|\.png\)|\.gif\)|\.webm\)|\.webp\)|\.jpeg\))/gim, "<a " + buttonstyle + "href='$2'>$1</a>") : "");
 whisper = ((whisper.length>0) ? "<div style =" + whisperStyle + ">" + whisper + "</div>" : "");
-log ("whisper = " + whisper);
-
+//log ("whisper = " + whisper);
                         return sendChat(whom, messagePrefix + '&{template:' + template + '}{{' + title + '=' + whom + '}} {{' + theText + '=' + message + whisper + playerButton + handoutButton + '}}');
                     }
 
@@ -470,11 +1005,11 @@ log ("whisper = " + whisper);
                         noteHandout = createObj('handout', {
                             name: handoutTitle,
                             archived: false,
-                            inplayerjournals: "all",
-                            controlledby: "all"
+                            inplayerjournals: "",
+                            controlledby: ""
                         });
                         let noteHandoutid = noteHandout.get("_id");
-                        sendChat('Supernotes', `Supernotes has created a handout named <b>${handoutTitle}</b>. <BR>Click <a href="http://journal.roll20.net/handout/${noteHandoutid}">here</a> to open.`, null, {
+                        sendChat('Supernotes', `/w gm Supernotes has created a handout named <b>${handoutTitle}</b>. <BR>Click <a href="http://journal.roll20.net/handout/${noteHandoutid}">here</a> to open.`, null, {
                             noarchive: true
                         });
                     }
@@ -482,7 +1017,7 @@ log ("whisper = " + whisper);
 
                         playerButton = '<BR><a href = "&#96;' + msg.content.replace(/!(gm|self)/, "!pc").replace(/\s(--|)handout\|.*\|/, "") + '">Send to Players in Chat</a>';
                         if (makeHandout) {
-                            handoutButton = ((playerButton) ? ' | ' : '<BR>') + '<a href = "&#96;' + '!gmnote --id' + tokenID + ' --handout|' + whom + '|">Make Handout</a>';
+                                                        handoutButton = ((playerButton) ? ' | ' : '<BR>') + '<a href = "&#96;' + '!gmnote --id' + tokenID + ' --handout|' + whom + '|">Make Handout</a>';
                         }
                         message = message.replace(/\[.*?\]\((.*?\.(jpg|jpeg|png|gif))\)/g, `<img style=" max-width:100%; max-height: 200px; float:right; padding-top:0px; margin-bottom:5px; margin-left:5px" src="$1">`);
                         message = message.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2">$1</a>');
@@ -692,22 +1227,26 @@ message = message.replace(/201px/,newHeight+'px');
                 }
             } else {
                 if (option !== undefined && option.includes('help')) {
-                    message = 'Supernotes pulls the contents from a token&#39;s GM Notes field. If the token represents a character, you can optionally pull in the Bio or GM notes from the character, as well as the avatar, or extract just the image from the bio field. The user can decide whether to whisper the notes to the GM or broadcast them to all players. Finally, there is the option to add a footer to notes whispered to the GM. This footer creates a chat button to give the option of sending the notes on to the players.<BR>This script as written is optimized for the D&amp;D 5th Edition by Roll20 sheet, but can be adapted easily suing the Configuration section below.<BR><BR><b>Commands:</b><BR><b>!gmnote</b> whispers the note to the GM<BR><b>!pcnote</b> sends the note to all players<BR><BR><b>Paramaters</b><BR><div style ="text-indent: -1em;margin-left: 1em;"><em>--token</em> Pulls notes from the selected token&#39;s gm notes field. This is optional. If it is missing, the script assumes --token<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--charnote</em> Pulls notes from the gm notes field of the character assigned to a token.<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--bio</em> Pulls notes from the bio field of the character assigned to a token.<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--avatar</em> Pulls the image from the avatar field of the character assigned to a token.<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--image</em> Pulls first image from the bio field of the character assigned to a token, if any exists. Otherwise returns notice that no artwork is available<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--images</em> Pulls all images from the bio field of the character assigned to a token, if any exist. Otherwise returns notice that no artwork is available<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--image[number]</em> Pulls indexed image from the bio field of the character assigned to a token, if any exist. <em>--image1</em> will pull the first image, <em>--image2</em> the second and so on. Otherwise returns first image if available. If no images are available, returns notice that no artwork is available.<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--template[templatename]</em> Instead of using the configured sheet roll template, you can choose from between more than 10 custom templates that  cover most common genres. Add the template command directly after the main prompt, followed by any of the regular parameters above. The current choices are: <BR></div><div style="text-indent:-1em; margin-left: 2em"><em>generic.</em> Just the facts, ma&#39;am. Nothing fancy here.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>dark.</em> As above, but in reverse.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>crt.</em> Retro greenscreen for hacking and cyberpunk. Or for reports on that xenomorph hiding on your ship.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>notebook.</em> You know, for kids. Who like to ride bikes. Maybe they attend a school and fight vampires or rescue lost extraterrestrials<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>gothic.</em> Classic noire horror for contending with Universal monsters or maybe contending with elder gods.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>apoc.</em> Messages scrawled on a wall. Crumbling and ancient, like the world that was.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>scroll.</em> High fantasy. Or low fantasy—we don&#39;t judge.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>lcars.</em> For opening hailing frequencies and to boldly split infinitives that no one has split before!<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>faraway.</em> No animated title crawl, but still has that space wizard feel.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>steam.</em> Gears and brass have changed my life.<BR></div><div style="text-indent:-1em; margin-left: 2em"><em>western.</em> Return with us now to those thrilling days of yesteryear!<BR><BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--help</em> Displays help.<BR></div><div style ="text-indent: -1em;margin-left: 1em;"><em>--config</em> Returns a configuration dialog box that allows you to set which sheet&#39;s roll template to use, and to toggle the &quot;Send to Players&quot; footer.</div><BR><BR><b>Configuration</b><BR>When first installed, Supernotes is configured for the default roll template. It will display a config dialog box at startup that will allow you to choose a roll template based on your character sheet of choice, as well as the option  to toggle whether you want the &quot;Send to Players&quot; footer button to appear.<BR>You will need to edit the code of the script to create a custom configuration. The pre-installed sheets are:<BR><div style ="margin-left:10px;">Default Template<BR>D&amp;D 5th Edition by Roll20<BR>5e Shaped<BR>Pathfinder by Roll20<BR>Pathfinder Community<BR>Pathfinder 2e by Roll20<BR>Starfinder<BR>Call of Cthulhu 7th Edition by Roll20</div>';
-                    sendMessage('Supernotes', messagePrefix, template, title, theText, message, false);
-
+    buildSupernotesHelp();
+    return;
                 } else {
-                    if (!(option + '').match(/^(bio|charnote|tokenimage|tooltip|avatar|imag(e|es|e[1-9]))/)) {
+                    if (!(option + '').match(/^(card|bio|charnote|tokenimage|tooltip|avatar|imag(e|es|e[1-9]))/)) {
                         option = 'token';
                     }
 
                     let playerButton = '';
                     if (sendToPlayers && (command === '!gmnote' || command === '!selfnote')) {
-                        playerButton = '\n[Send to Players](' + msg.content.replace(/!(gm|self)/, "!pc") + ')';
+                        
+
+                        
+                        
+                        
+                        playerButton = '\n[Send to Players](' + msg.content.replace(/!(gm|self)/, "!pc") + ' --id' + tokenID + ')';
                     }
 
                     let handoutButton = '';
                     if (makeHandout && (command.includes('gmnote') || command.includes('selfnote'))) {
-                        handoutButton = ((playerButton) ? ' | ' : '<BR>') + '[Make Handout](' + msg.content.replace(/!(pc|self)/, "!gm") + ' --handout|NamePlaceholder|)';
+                        handoutButton = ((playerButton) ? ' | ' : '<BR>') + '[Make Handout](' + msg.content.replace(/!(pc|self)/, "!gm") + ' --id' + tokenID + ' --handout|NamePlaceholder|)';
                     } else {
                         //handoutButton = '\n[Make Handout](' + msg.content.replace(/!(pc|self)/, "!gm") +')';
 
@@ -723,7 +1262,73 @@ message = message.replace(/201px/,newHeight+'px');
 
 
 
-                    if (option === 'tooltip') {
+if (option === 'card') {
+
+    (theToken || []).forEach(sel => {
+
+        const o = getObj('graphic', sel._id);
+        if (!o) return;
+
+        const tokenID = o.id;
+        const tokenName = o.get('name') || '';
+        const rawGM = o.get('gmnotes') || '';
+
+        // Always assign whom deterministically
+        whom = tokenName;
+
+        // Decode GM notes safely
+        let decodedGM = rawGM ? unescape(decodeUnicode(rawGM)) : '';
+
+        // Apply regex filtering if present
+        if (decodedGM && regex) {
+            decodedGM = _.filter(
+                decodedGM.split(/(?:[\n\r]+|<br\/?>)/),
+                l => regex.test(l)
+            ).join('\r');
+        }
+
+        message = decodedGM || '';
+
+        // Crop GM-only content for player/self notes
+        if (command === '!pcnote' || command === '!selfnote') {
+            if (message.includes("-----")) {
+                message = message.split('-----')[0];
+            }
+        }
+
+        // Apply notitle
+        if (notitle) {
+            whom = '';
+        }
+
+        // Inject token image if message isn't an image URL
+        if (!/\.(png|jpg|jpeg|gif)/i.test(message)) {
+
+            let styledTokenImage = `<img src="${tokenImage}" style="position:relative; top:-15px; float:right; width:100px; margin:0px 0px 3px 5px;">`;
+
+            if (!message) {
+                message = `<br><br>`;
+            }
+
+            message = styledTokenImage + message;
+        }
+
+        sendMessage(
+            whom,
+            messagePrefix,
+            template,
+            title,
+            theText,
+            message,
+            tokenID,
+            playerButton,
+            handoutButton
+        );
+
+    });
+
+                    } else {
+                        if (option === 'tooltip') {
                         (theToken || [])
                         .map(o => getObj('graphic', o._id))
                             .filter(g => undefined !== g)
@@ -885,7 +1490,10 @@ message = message.replace(/201px/,newHeight+'px');
                                         (theToken || [])
                                         .map(o => getObj('graphic', o._id))
                                             .filter(g => undefined !== g)
-                                            .filter((o) => o.get('gmnotes').length > 0)
+                                            .filter((o) => {
+    const gm = (o && o.get) ? o.get('gmnotes') : '';
+    return !!(gm && gm.length > 0);
+})
                                             .forEach(o => {
                                                 if (regex) {
                                                     message = _.filter(unescape(decodeUnicode(o.get('gmnotes'))).split(/(?:[\n\r]+|<br\/?>)/), (l) => regex.test(l)).join('\r');
@@ -922,6 +1530,7 @@ message = message.replace(/201px/,newHeight+'px');
                                                                     ].forEach(m => log(m));
                                                                     */
                                 }
+                                }
                             }
                         }
                     }
@@ -930,5 +1539,3 @@ message = message.replace(/201px/,newHeight+'px');
         }
     });
 });
-
-{ try { throw new Error(''); } catch (e) { API_Meta.Supernotes.lineCount = (parseInt(e.stack.split(/\n/)[1].replace(/^.*:(\d+):.*$/, '$1'), 10) - API_Meta.Supernotes.offset); } }

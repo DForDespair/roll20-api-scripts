@@ -3,8 +3,8 @@
 Name			:	TableToTable
 GitHub			:	
 Roll20 Contact	:	timmaugh
-Version			:	1.0.1
-Last Update		:	20 JUN 2023
+Version			:	1.0.2
+Last Update		:	21 AUG 2025
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -15,10 +15,10 @@ const TableToTable = (() => { // eslint-disable-line no-unused-vars
     const apiproject = 'TableToTable';
     const apilogo = 'https://i.imgur.com/rqEKJhJ.png';
     const apilogoalt = 'https://i.imgur.com/1Zhohx6.png';
-    const version = '1.0.1';
+    const version = '1.0.2';
     const schemaVersion = 0.1;
     API_Meta[apiproject].version = version;
-    const vd = new Date(1687292659829);
+    const vd = new Date(1755832397041);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
     };
@@ -345,7 +345,12 @@ const TableToTable = (() => { // eslint-disable-line no-unused-vars
     // ==================================================
     //		UTILITIES
     // ==================================================
-    const libPrefix = 'https://s3.amazonaws.com/files.d20.io/images/';
+    RegExp.prototype.test0 = function (s) {
+        this.lastIndex = 0;
+        return this.test(s);
+    };
+    const libPrefix = 'https://'; //'https://s3.amazonaws.com/files.d20.io/images/';
+    const storageRx = /https:\/\/(?:s3\.amazonaws\.com\/)?files\.d20\.io\/images\/[^/]+\/[^/]+\/(thumb|original|max)\.(?:jpg|png|gif)(?:\?\d+)?/gi
     const generateUUID = (() => {
         let a = 0;
         let b = [];
@@ -452,7 +457,7 @@ const TableToTable = (() => { // eslint-disable-line no-unused-vars
             library.push(g1);
             return m;
         });
-        let newnotes = buildLibImage(argObj,library.filter(u => !/(?:thumb|original|max)\.webm\?\d*$/gi.test(u))).join('');
+        let newnotes = buildLibImage(argObj, library.filter(u => storageRx.test0(u))).join('');
         ho.set({ notes: newnotes });
         return {};
     };
@@ -585,7 +590,7 @@ const TableToTable = (() => { // eslint-disable-line no-unused-vars
                             // rebuild the image in cell 2; join with the </td> tag; insert the two button cells
                             newrows = newrows.map((r,i) => {
                                 let rowuuid = generateUUID();
-                                r[2] = r[2].replace(/https:\/\/s3[^\t\s<$]*\/(?:thumb|max|original)\.[^\t\s<$]*/gi, m => html.img(m, '', localCSS.rowImage));
+                                r[2] = r[2].replace(storagerx, m => html.img(m, '', localCSS.rowImage));
                                 r = r.join('</td>') + buildButtonCells(argObj.ho, rowuuid, i === 0).join('');
                                 return r;
                             });
@@ -646,11 +651,11 @@ const TableToTable = (() => { // eslint-disable-line no-unused-vars
                 if (!ho) return failFactory('To process your library, you must create the handout and paste the links to your library images. See the help for more details.');
                 if (argObj.confirm && validateBoolean(argObj.confirm)) {
                     workingnotes = await new Promise(res => ho.get('notes', res));
-                    workingnotes.replace(/(?:\r\n|\r|\n)/g, '').replace(/https:\/\/s3[^\t\s<$]*\/(?:thumb|max|original)\.[^\t\s<$]*/gi, m => {
+                    workingnotes.replace(/(?:\r\n|\r|\n)/g, '').replace(storageRx, m => {
                         library.push(m);
                         return m;
                     });
-                    newnotes = buildLibImage(argObj, library.filter(u => !/(?:thumb|max|original)\.webm\?\d*$/gi.test(u))).join('');
+                    newnotes = buildLibImage(argObj, library.filter(u => storageRx.test0(u))).join('');
                     ho.set({ notes: newnotes });
                     btn = Messenger.Button({ elem: `http://journal.roll20.net/handout/${ho.id}`, label: `Open ${argObj.ho}`, type: 'handout', css: localCSS.interfaceButton });
                     msgbox({ title: `T3 Library Setup Report`, msg: 'Finished setting up that library.', whisperto: argObj.wto, btn: btn });

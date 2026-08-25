@@ -1,7 +1,3 @@
-// Reporter
-// Last Updated: 2021-03-26
-// A script to report token and character calls in a list.
-// Syntax is !report --[t|token_attribute] [c|character_attribute]... ---macro code for each character
 var API_Meta = API_Meta || {};
 API_Meta.Reporter = {
     offset: Number.MAX_SAFE_INTEGER,
@@ -14,6 +10,14 @@ API_Meta.Reporter = {
     }
 }
 
+//NEEDED CHANGES
+// https://app.roll20.net/private_message/m/6013942/reporter-api/#message-6014434
+// Referende the disabled Dev copy. I think I started making Jumpgate 5e2024 changes.
+
+// Reporter
+// Last Updated: 2021-07-27
+// A script to report token and character calls in a list.
+// Syntax is !report --[t|token_attribute] [c|character_attribute]... ---macro code for each character
 
 on('ready', function () {
     if (!_.has(state, 'Reporter')) {
@@ -29,21 +33,30 @@ on('ready', function () {
 
 
 on('ready', () => {
-    const version = '1.1.8'; //version number set here
+    const version = '1.1.11'; //version number set here
+    //Changelog
+
+    //1.1.11
+    //Revised Help System - Changed to Handout
+    //1.1.10
+    //Fixed isTokenNotesRow scope issue
+    //Added "c|attribute,max" notation to pull max value
+    
     log('-=> Reporter v' + version + ' is loaded. Internal commands of !RPping, !RPpage-mod, !RPechochat, and !RPchangelayer are used in code.');
     //sendChat('Reporter', '/w gm Ready');
 
     const L = (o) => Object.keys(o).forEach(k => log(`${k} is ${o[k]}`));
     const tokenChar = '<span style="color: #fff; font-weight: bold; background-color: #b30000; padding:0px 2px; margin-right:3px;">T</span>';
     const characterChar = '<span style="color: #fff; font-weight: bold; background-color: #004080; padding:0px 2px; margin-right:3px;">C</span>';
-    const GMChar = '<span style="color: #000; font-weight: bold; background-color: lightgreen; padding:0px 2px; margin-right:3px;">GM</span>';
-    const TKChar = '<span style="color: #000; font-weight: bold; background-color: orange; padding:0px 2px; margin-right:3px;">TK</span>';
-    const DLChar = '<span style="color: #000; font-weight: bold; background-color: yellow; padding:0px 2px; margin-right:3px;">DL</span>';
-    const MPChar = '<span style="color: #000; font-weight: bold; background-color: lightsteelblue; padding:0px 2px; margin-right:3px;">MP</span>';
+    const GMChar = '<span style="color: #CBE1EE; font-weight: bold; background-color: #0b7bb8; padding:0px 2px; margin-right:3px;border-radius:2px;">GM</span>';
+    const TKChar = '<span style="color: #CBDCD2; font-weight: bold; background-color: #106837; padding:0px 2px; margin-right:3px;border-radius:2px;">TK</span>';
+    const DLChar = '<span style="color: #eee; font-weight: bold; background-color: #cc8900; padding:0px 2px; margin-right:3px;border-radius:2px;">DL</span>';
+    const MPChar = '<span style="color: #F1C5DF; font-weight: bold; background-color: #e7339d; padding:0px 2px; margin-right:3px;border-radius:2px;">MP</span>';
     const menuChar = `<a href='!report --menu' style='float:right; decoration:none; background-color: transparent; border: none; color: #fff; padding:0px 2px; font-family: pictos; margin-top:1px; margin-right:1px; !important'>l</a>`;
     const printChar = '<span style="color: #000">P</a>';
     const printButtonStyle = "'float:right; color: #000; font-weight:bold; color: white;text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; font-family: pictos; border:none; background-color: transparent; padding:0px 2px; margin-right:3px !important'";
-    const notesButtonStyle = "'float:right; color: white; font-size: smaller; border:none; background-color: #999; padding:0px 2px; margin-right:3px !important'";
+    const notesButtonStyle = "'float:right; color: white; font-size: smaller; font-weight:bold; border:none; background-color: #999; padding:0px 2px; margin-right:3px; border-radius:2px; !important'";
+    const rowButtonStyle = "'float:right; font-size: smaller; border:none; display:inline-block; overflow: hidden; !important'";
     const buttonStyle = "'background-color: transparent;padding: 0px;color: #ce0f69;display: inline-block;border: none; !important'";
     const headerButtonStyle = '"background-color: #ccc; padding: 0px 3px; border-radius:2px;color: black; display: inline-block;border: none; !important"';
     const openHeader = "<div style='font-weight:bold; color:#fff; background-color:#404040; margin-right:3px; padding:3px;'>"
@@ -158,115 +171,231 @@ on('ready', () => {
 
     }
 
-    function help() {
-        sendChat('Reporter', '/w gm ' + openReport + openHeader + menuChar +
-            '**Reporter**' + '<BR>' +
-            `<span style='font-weight:normal;'>Documentation for v.${version}</span>${closeHeader}` + '<BR>' +
-            `${makeButton('How to read the report', '!report --report')}` + '<BR>' +
-            `Reporter is a script that reads the tokens on the board that are associated with character sheets and builds a report of them in the chat, returning selected values from either the token settings or the character sheets they are associated with. You can either select a set of tokens to work with, or if you select *no* tokens, it will assume all tokens on the Object/Token layer. This behavior can be altered using *keywords*, described below. The basic syntax is:` + '<BR>' +
-            '<BR>' +
-            `<code>!report --[queries] ---[buttonline] ----[keywords]</code>` + '<BR>' +
-            '<BR>' +
-            `**Queries**` + '<BR>' +
-            `Queries are constructed using` + '<BR>' +
-            `<code>t|attribute</code> to poll a token attribute` + '<BR>' +
-            `<code>c|attribute</code> to poll a character sheet attribute` + '<BR>' +
-            '<BR>' +
-            `*Examples*` + '<BR>' +
-            `<code>--t|name</code> would return a report of all selected token names` + '<BR>' +
-            `<code>--c|strength</code> would return a report of all strength values on the character sheets of the selected tokens` + '<BR>' +
-            '<BR>' +
-            `For character sheets, the script will try to pull a value from the character journal first, and if that does not exist, the installed character sheet.` + '<BR>' +
-            '<BR>' +
-            `*Aliases*` + '<BR>' +
-            `There are times in the report when you would not like 'has_bright_light_vision' in the report. You can substitute an alias for the attribute name that will display in chat. For this, just add another pipe after the query and type an alias.` + '<BR>' +
-            '<BR>' +
-            `For example, if a token has 60 feet of Night Vision:` + '<BR>' +
-            `<code>t|night_vision_distance</code>` + '<BR>' +
-            `might produce:` + '<BR>' +
-            `${tokenChar}: night_vision_distance = 60` + '<BR>' +
-            `but` + '<BR>' +
-            `<code>t|night_vision_distance?NV</code>` + '<BR>' +
-            `would yield:` + '<BR>' +
-            `${tokenChar}: NV= 60` + '<BR>' +
-            '<BR>' +
-            `**Buttonline**` + '<BR>' +
-            `The buttonline is a string containing text and Ability or API Command buttons. These are formed using the normal syntax for such things with a few exceptions.` + '<BR>' +
-            `In order to keep the Roll20 parser from resolving queries and attribute calls before the script gets them, they need to be written slightly differently.` + '<BR>' +
-            `Examples:` + '<BR>' +
-            `<code>@{token|name}</code> is written as <code>A{token|name}</code>` + '<BR>' +
-            `<code>?{question|default_answer}</code> is written as <code>Q{question|default_answer}</code>` + '<BR>' +
-            '<BR>' +
-            `Further, for a handful of scripts, the Reporter API will attempt to parse the code so that each buttonline refers to the specific token being reported on. Currently Token Mod, ChatSetAttr, and Supernotes are supported.` + '<BR>' +
-            '<BR>' +
-            `**Filters**` + '<BR>' +
-            `There are four types of operator.` + '<BR>' +
-            `<code>+</code> only includes the token/character pairs that matches the query` + '<BR>' +
-            `<code>-</code> excludes any token/character pair that exactly matches the query` + '<BR>' +
-            `<code>~</code> only includes any character that is a partial match for the query` + '<BR>' +
-            `<code>^</code> excludes any character that is a partial match for the query` + '<BR>' +
-            `thus:` + '<BR>' +
-            `<code>!report||-|c|name|Goblin</code> will return all tokens that are not represented by the Goblin character sheet.` + '<BR>' +
-            `<code>!report||~|c|name|Goblin</code> will return any tokens that are represented by the Goblin or Hobgoblin character sheet.` + '<BR>' +
-            `<code>!report||-|c|npc|1||+|t|</code> has_night_vision|true will exclude all NPCs (leaving only PCs), and then only return those that have nightvision set.` + '<BR>' +
+function help() {
+    const HANDOUT_NAME = 'Help: Reporter';
+    const AVATAR_URL = 'https://files.d20.io/images/470559564/QxDbBYEhr6jLMSpm0x42lg/original.png?1767857147';
 
-            +'<BR>' +
-            `Filters do not support an alias, because they are never displayed in the final report.` + '<BR>' +
-            `Filters are executed sequentially, with each filter working on the result from the last, so some logic is required for best results.` + '<BR>' +
-            `Filters are case insensitive.` + '<BR>' +
-            `There is as yet, no way to test for an empty, or undefined value.` + '<BR>' +
-            '<BR>' +
-            `**Special Codes**` + '<BR>' +
-            `Reporter contains a few special codes for common cases, to make macro writing easier. You can put thes in place of normal commands:` + '<BR>' +
-            `<code>--vision</code>as the Query will replace any declared query line with one designed to report most vision situations. It will give values for whether the token has sight, night vision and what the distance of any night vision is.` + '<BR>' +
-            `<code>---vision</code> as the Buttonline will replace any declared button line with a buttonline designed to handle most cases of vision and darkvision.` + '<BR>' +
-            `<code>--light</code> as the Query will replace any declared query line with one designed to report most lighting situations. It will give values for the amount of light, distance and what type.` + '<BR>' +
-            `<code>---light</code> as the Buttonline will replace any declared button line with a buttonline designed to handle most cases of lighting.` + '<BR>' +
-            `<code>---actions</code> as the Buttonline will replace any declared button line with a buttonline made up of the token action buttons associate with the character. This is designed for synergy with the Token Action Maker script, but is not essential. Not that the token actions created by this command cannot contain roll templates and will not convert the %{selected|commandname} structure. this requires very careful parsing and is best avoided. It should work flawlessly with Token Action Maker commands, with the exception of the "Check" and "Save" buttons, for the reasons just mentioned.` + '<BR>' +
-            '<BR>' +
-            '**Keywords**' + '<BR>' +
-            'keywords change the overall appearance or scope of the report. They are separated from the rest of the report by four dashes and must come at the end.' + '<BR>' +
-            '<code>layer|[gmlayer|objects|map|walls|tracker|all]</code> will constrain the report to a particular layer or all layers at once, so long as no tokens are selected. If any tokens are selected, Reporter will default to the layer the selected tokens are on. This makes it easier for instance to check the vision settings of tokens on the token layer and the gmlayer simultaneously, or to ping pull to note tokens on the gm layer without switching manually to that layer.  ' + '<BR>' +
-            'If the layer keyword all is used the report will be on all token/character pairs on all layers. In this case, a layer character will appear on each subhead line of the report to let you know which layer the token is on. ' + '<BR>' +
-            'If the layer keyword tracker is used the report will be on all token/character pairs on the Turn Tracker as if it were a layer. In this case, a layer character will appear on each subhead line of the report to let you know which layer the token is on. If you click on the layer token, it will switch the token from the GM/Notes layer to the  Token/Objects layer and back.' + '<BR>' +
-            '<code>compact|[true|false]</code> (default=false): The compact mode shows the token image at half size, and eliminates the second line of the report subhead, since it is not always desired. You may have a very large report you want to see better, or you may be using a sheet that does not support the default values. Currently the second line of the subhead only references the D&D 5th Edition by Roll20 Sheet. ' + '<BR>' +
-            '<code>showheader|[true|false]</code> (default=true): This will control whether the header will display at the top of the report. ' + '<BR>' +
-            '<code>showfooter|[true|false]</code> (default=true): This will control whether the footer will display at the bottom of the report. ' + '<BR>' +
-            '<code>printbutton|[true|false]</code> (default=true): This will control whether the print button will display on each line of the report. ' + '<BR>' +
-            '<code>notesbutton|[true|false]</code> (default=false): This will control whether a notes button will display on each line of the report. This notes button will return the token notes for the token on that line. The visibility of the notes button is controlled by the visibility keyword. If the visibility is "gm", it will use a !gmnote command, if the If the visibility is "whisper", it will use a !selftnote command, and if the visibility is "all", it will use a !pcnote command. ' + '<BR>' +
-            '<code>visibility|[gm|whisper|all]</code> (default=gm): This will determine how the report is presented. "gm" is whispered to the gm, "whisper" is whispered to the user who sent the command, "all" is posted openly for all to see. ' + '<BR>' +
-            '<code>showfooter|[true|false]</code> (default=true): This will control whether the footer will display at the bottom of the report. ' + '<BR>' +
-            '<code>source|[true|false]</code> (default=true): if source is set to false, the C and T characters that show whether an attribute comes fromthe token or the sheet will not be displayed. Use this is they are a distraction. ' + '<BR>' +
-            `<code>charactersheetlink|[true|false]</code> (default=true): if this keyword is set to false, the link to open the token's corresponding character sheet will not display ` + '<BR>' +
-            '<code>subtitle|[true|false]</code> (default=true): if this keyword is set to false, the line directly below the character name will not display. (This is also the default in Compact mode). This may be desirable if not using the D&D 5th Edition by Roll20 Sheet. ' + '<BR>' +
-            '<code>ignoreselected|[true|false]</code> (default=false): if this keyword is set to true, the search will not be preset to whichever tokens are selected. The report will run as if no tokens were selected, following whatever layer criteria might have been specified. ' + '<BR>' +
-            '<code>npcsubstitutions[true|false]</code> (default=true): if this keyword is set to false, the script will not automatically substitute npc attributes for their PC counterparts (ex: npc_senses for passive_wisdom).This is good for sheets that are not the D&D 5th Edition by Roll20 Sheet. ' + '<BR>' +
-            '<code>sort|attribute</code> (default is the raw order): This keyword will sort the final list. Most of the sorts are confined to the token attributes, since they require internal code and if they refer to a sheet may return poor or no results if the sheet does not have the proper attributes. Currently the following values can be sorted on:  ' + '<BR>' +
-            'charName: character name. Sheet must have a "name" attribute.<BR>' +
-            '<ul><li>charNameI: character name, inverse order. Sheet must have a "name" attribute.' + '<BR>' +
-            '<li>tokenName: token name' + '<BR>' +
-            '<li>tokenNameI: token name, inverse order.' + '<BR>' +
-            '<li>bar1: token bar1 value' + '<BR>' +
-            '<li>bar1I: token bar1 value, inverse order.' + '<BR>' +
-            '<li>bar2: token bar2 value' + '<BR>' +
-            '<li>bar2I: token bar2 value, inverse order.' + '<BR>' +
-            '<li>bar3: token bar3 value' + '<BR>' +
-            '<li>bar3I: token bar3 value, inverse order.' + '<BR>' +
-            '<li>cr - Challenge Rating. D&D 5th Edition by Roll20 Sheet only' + '<BR>' +
-            '<li>crI - Challenge Rating, inverse order. D&D 5th Edition by Roll20 Sheet only</UL>' + '<BR>' +
-            '<code>title|Title|</code> If this is present in the keywords, the string in between pipes will be placed at the top of the report. If you only want the custom title to display, be sure turn off the header with showheader|false. The title must be placed between two pipes. title|My Title| will work. title|My Title will break.' + '<BR>' +
-            '<b>Supernotes Buttons</b>' + '<BR>' +
-            'These are small buttons that will appear on each line of the report that call up Supernotes commands. These buttons require Supernotes to be installed (Available from the Roll20 One Click installer). If Supernotes is not installed, the buttons will still display but will have no effect. If the report is in the Chat tab, the notes will display in the chat tab, and if the report is set to be in a handout, the notes will in the handout, directly below the report. This can be used to create a handout that can run a report and display notes below. An example use could be a handout that can read map pins and display the notes for each map pin, making an interactive city guide.' + '<BR>' +
-            '<code>tokennotesbutton|[true|false]</code>  (default=false): If this keyword is set to true, the report will place a small shortcut button to return the contents of the reported tokens GM Notes field.' + '<BR>' +
-            '<code>charnotesbutton|[true|false]</code>  (default=false): If this keyword is set to true, the report will place a small shortcut button to return the contents of the GM Notes field of the character assigned to the reported token.' + '<BR>' +
-            '<code>biobutton|[true|false]</code>  (default=false): If this keyword is set to true, the report will place a small shortcut button to return the contents of the Bio Notes field of the character assigned to the reported token.' + '<BR>' +
-            '<code>avatarbutton|[true|false]</code>  (default=false): If this keyword is set to true, the report will place a small shortcut button to return the Avatar of the character assigned to the reported token.' + '<BR>' +
-            '<code>tooltipbutton|[true|false]</code>  (default=false): If this keyword is set to true, the report will place a small shortcut button to return contents of the reported tokens Tooltips field.' + '<BR>' +
-            '<code>imagebutton|[true|false]</code>  (default=false): If this keyword is set to true, the report will place a small shortcut button to return images from the Bio field of the character assigned to the reported token.' + '<BR>' +
-            closeReport, null, {
-            noarchive: true
+const helpHtml = `
+<h1>Reporter</h1>
+<p><span style="font-weight:normal;">Documentation for v.${version}</span></p>
+
+<p><strong>How to read the report</strong></p>
+
+<p>
+Reporter is a script that reads the tokens on the board that are associated with character sheets and builds a report of them in the chat, returning selected values from either the token settings or the character sheets they are associated with. You can either select a set of tokens to work with, or if you select <em>no</em> tokens, it will assume all tokens on the Object/Token layer. This behavior can be altered using <em>keywords</em>, described below. The basic syntax is:
+</p>
+
+<pre><code>!report --[queries] ---[buttonline] ----[keywords]</code></pre>
+
+<h2>Queries</h2>
+
+<p>Queries are constructed using</p>
+<ul>
+    <li><code>t|attribute</code> to poll a token attribute</li>
+    <li><code>c|attribute</code> to poll a character sheet attribute. To get the Max value of an attribute, use the format: <code>c|attribute,max</code></li>
+</ul>
+
+<p><em>Examples</em></p>
+<ul>
+    <li><code>--t|name</code> would return a report of all selected token names</li>
+    <li><code>--c|strength</code> would return a report of all strength values on the character sheets of the selected tokens</li>
+</ul>
+
+<p>
+For character sheets, the script will try to pull a value from the character journal first, and if that does not exist, the installed character sheet.
+</p>
+
+<h3>Dividers</h3>
+
+<p>
+You may not always want each attribute reported on its own line. You can add a code after the attribute name (not the alias) to use something other than a line return between attributes.
+</p>
+
+<ul>
+    <li><strong>comma (,)</strong> Adds three non-breaking spaces between this attribute and the next, keeping them on the same line when possible.</li>
+    <li><strong>period (.)</strong> Adds a vertical pipe between this attribute and the next, keeping them on the same line when possible.</li>
+    <li><strong>dash (-)</strong> Adds a thin gray horizontal rule between this attribute and the next.</li>
+    <li><strong>Hashtag (#)</strong> Adds a bit of horizontal space between this attribute and the next.</li>
+</ul>
+
+<p><em>Examples:</em></p>
+
+<pre><code>!report --t|emits_bright_light,|Bright-Light t|bright_light_distance|Distance t|emits_low_light,|Low-Light t|low_light_distance|Distance ---light</code></pre>
+
+<p>
+will return this Bright Light and Distance on the first line of each record and Low-Light and its Distance on the second, instead of each value taking up its own line
+</p>
+
+<h3>Aliases</h3>
+
+<p>
+There are times in the report when you would not like 'has_bright_light_vision' in the report. You can substitute an alias for the attribute name that will display in chat. For this, just add another pipe after the query and type an alias.
+</p>
+
+<p>For example, if a token has 60 feet of Night Vision:</p>
+
+<pre><code>t|night_vision_distance</code></pre>
+
+<p>might produce:</p>
+
+<pre><code>${tokenChar}: night_vision_distance = 60</code></pre>
+
+<p>but</p>
+
+<pre><code>t|night_vision_distance?NV</code></pre>
+
+<p>would yield:</p>
+
+<pre><code>${tokenChar}: NV= 60</code></pre>
+
+<h2>Buttonline</h2>
+
+<p>
+The buttonline is a string containing text and Ability or API Command buttons. These are formed using the normal syntax for such things with a few exceptions.
+</p>
+
+<p>
+In order to keep the Roll20 parser from resolving queries and attribute calls before the script gets them, they need to be written slightly differently.
+</p>
+
+<p>Examples:</p>
+<ul>
+    <li><code>@{token|name}</code> is written as <code>A{token|name}</code></li>
+    <li><code>?{question|default_answer}</code> is written as <code>Q{question|default_answer}</code></li>
+</ul>
+
+<p>
+Further, for a handful of scripts, the Reporter API will attempt to parse the code so that each buttonline refers to the specific token being reported on. Currently Token Mod, ChatSetAttr, and Supernotes are supported.
+</p>
+
+<h2>Filters</h2>
+
+<p>There are four types of operator.</p>
+<ul>
+    <li><code>+</code> only includes the token/character pairs that matches the query</li>
+    <li><code>-</code> excludes any token/character pair that exactly matches the query</li>
+    <li><code>~</code> only includes any character that is a partial match for the query</li>
+    <li><code>^</code> excludes any character that is a partial match for the query</li>
+</ul>
+
+<p>thus:</p>
+
+<pre><code>!report||-|c|name|Goblin</code></pre>
+<pre><code>!report||~|c|name|Goblin</code></pre>
+<pre><code>!report||-|c|npc|1||+|t|has_night_vision|true</code></pre>
+
+<p>
+Filters do not support an alias, because they are never displayed in the final report.
+</p>
+
+<p>
+Filters are executed sequentially, with each filter working on the result from the last, so some logic is required for best results.
+</p>
+
+<p>Filters are case insensitive.</p>
+<p>There is as yet, no way to test for an empty, or undefined value.</p>
+
+<h2>Special Codes</h2>
+
+<p>
+Reporter contains a few special codes for common cases, to make macro writing easier. You can put thes in place of normal commands:
+</p>
+
+<ul>
+    <li><code>--vision</code> as the Query will replace any declared query line with one designed to report most vision situations. It will give values for whether the token has sight, night vision and what the distance of any night vision is.</li>
+    <li><code>---vision</code> as the Buttonline will replace any declared button line with a buttonline designed to handle most cases of vision and darkvision.</li>
+    <li><code>--light</code> as the Query will replace any declared query line with one designed to report most lighting situations. It will give values for the amount of light, distance and what type.</li>
+    <li><code>---light</code> as the Buttonline will replace any declared button line with a buttonline designed to handle most cases of lighting.</li>
+    <li><code>---actions</code> as the Buttonline will replace any declared button line with a buttonline made up of the token action buttons associate with the character. This is designed for synergy with the Token Action Maker script, but is not essential. Not that the token actions created by this command cannot contain roll templates and will not convert the %{selected|commandname} structure. this requires very careful parsing and is best avoided. It should work flawlessly with Token Action Maker commands, with the exception of the "Check" and "Save" buttons, for the reasons just mentioned.</li>
+</ul>
+
+<h2>Keywords</h2>
+
+<p>
+Keywords change the overall appearance or scope of the report. They are separated from the rest of the report by four dashes and must come at the end.
+</p>
+
+<p><code>layer|[gmlayer|objects|map|walls|tracker|all]</code> will constrain the report to a particular layer or all layers at once, so long as no tokens are selected. If any tokens are selected, Reporter will default to the layer the selected tokens are on. This makes it easier for instance to check the vision settings of tokens on the token layer and the gmlayer simultaneously, or to ping pull to note tokens on the gm layer without switching manually to that layer.</p>
+
+<p>If the layer keyword all is used the report will be on all token/character pairs on all layers. In this case, a layer character will appear on each subhead line of the report to let you know which layer the token is on.</p>
+
+<p>If the layer keyword tracker is used the report will be on all token/character pairs on the Turn Tracker as if it were a layer. In this case, a layer character will appear on each subhead line of the report to let you know which layer the token is on. If you click on the layer token, it will switch the token from the GM/Notes layer to the Token/Objects layer and back.</p>
+
+<p><code>compact|[true|false]</code> (default=false): The compact mode shows the token image at half size, and eliminates the second line of the report subhead, since it is not always desired.</p>
+
+<p><code>showheader|[true|false]</code> (default=true): This will control whether the header will display at the top of the report.</p>
+<p><code>showfooter|[true|false]</code> (default=true): This will control whether the footer will display at the bottom of the report.</p>
+<p><code>printbutton|[true|false]</code> (default=true): This will control whether the print button will display on each line of the report.</p>
+
+<p><code>notesbutton|[true|false]</code> (default=false): This will control whether a notes button will display on each line of the report.</p>
+
+<p><code>visibility|[gm|whisper|all]</code> (default=gm): This will determine how the report is presented.</p>
+
+<p><code>source|[true|false]</code> (default=true): if source is set to false, the C and T characters that show whether an attribute comes from the token or the sheet will not be displayed.</p>
+
+<p><code>charactersheetlink|[true|false]</code> (default=true): if this keyword is set to false, the link to open the token's corresponding character sheet will not display.</p>
+
+<p><code>subtitle|[true|false]</code> (default=true): if this keyword is set to false, the line directly below the character name will not display.</p>
+
+<p><code>ignoreselected|[true|false]</code> (default=false): if this keyword is set to true, the search will not be preset to whichever tokens are selected.</p>
+
+<p><code>npcsubstitutions[true|false]</code> (default=true): if this keyword is set to false, the script will not automatically substitute npc attributes for their PC counterparts.</p>
+
+<p><code>sort|attribute</code> (default is the raw order): This keyword will sort the final list.</p>
+
+<ul>
+    <li>charName</li>
+    <li>charNameI</li>
+    <li>tokenName</li>
+    <li>tokenNameI</li>
+    <li>bar1</li>
+    <li>bar1I</li>
+    <li>bar2</li>
+    <li>bar2I</li>
+    <li>bar3</li>
+    <li>bar3I</li>
+    <li>cr</li>
+    <li>crI</li>
+</ul>
+
+<p><code>title|Title|</code> If this is present in the keywords, the string in between pipes will be placed at the top of the report.</p>
+
+<h3>Supernotes Buttons</h3>
+
+<p>
+These are small buttons that will appear on each line of the report that call up Supernotes commands.
+</p>
+
+<p><code>tokennotesbutton|[true|false]</code> (default=false)</p>
+<p><code>charnotesbutton|[true|false]</code> (default=false)</p>
+<p><code>biobutton|[true|false]</code> (default=false)</p>
+<p><code>avatarbutton|[true|false]</code> (default=false)</p>
+<p><code>tooltipbutton|[true|false]</code> (default=false)</p>
+<p><code>imagebutton|[true|false]</code> (default=false): If this keyword is set to true, the report will place a small shortcut button to return images from the Bio field of the character assigned to the reported token.</p>
+`;
+
+
+    let handout = findObjs({ type: 'handout', name: HANDOUT_NAME })[0];
+
+    if (!handout) {
+        handout = createObj('handout', {
+            name: HANDOUT_NAME,
+            avatar: AVATAR_URL
         });
     }
+
+    handout.set({
+        notes: helpHtml,
+        avatar: AVATAR_URL
+    });
+
+    sendChat(
+        'Reporter',
+        `/w gm Click to open help document: [Help: Reporter](handout:${handout.id})`,
+        null,
+        { noarchive: true }
+    );
+}
 
     function readingReport() {
         sendChat('Reporter', '/w gm ' + openReport + openHeader + menuChar +
@@ -337,8 +466,10 @@ on('ready', () => {
         bar2_maxI: (a, b) => (a.token.get('bar2_max').toString().toLowerCase() > b.token.get('bar2_max').toString().toLowerCase() ? -1 : 0),
         bar3_max: (a, b) => (a.token.get('bar3_max').toString().toLowerCase() < b.token.get('bar3_max').toString().toLowerCase() ? -1 : 0),
         bar3_maxI: (a, b) => (a.token.get('bar3_max').toString().toLowerCase() > b.token.get('bar3_max').toString().toLowerCase() ? -1 : 0),
-        cr: (a, b) => (eval(getAttrByName(a.character.get('_id'), "npc_challenge")) < eval(getAttrByName(b.character.get('_id'), "npc_challenge")) ? -1 : 0),
-        crI: (a, b) => (eval(getAttrByName(a.character.get('_id'), "npc_challenge")) > eval(getAttrByName(b.character.get('_id'), "npc_challenge")) ? -1 : 0)
+        currentside: (a, b) => (a.token.get('currentSide').toString().toLowerCase()*1 < b.token.get('currentSide').toString().toLowerCase()*1 ? -1 : 0),
+        currentsideI: (a, b) => (a.token.get('currentSide').toString().toLowerCase()*1 > b.token.get('currentSide').toString().toLowerCase()*1 ? -1 : 0),
+        cr: (a, b) => ((getAttrByName(a.character.get('_id'), "npc_challenge")) < (getAttrByName(b.character.get('_id'), "npc_challenge")) ? -1 : 0),
+        crI: (a, b) => ((getAttrByName(a.character.get('_id'), "npc_challenge")) > (getAttrByName(b.character.get('_id'), "npc_challenge")) ? -1 : 0)
     };
 
     //cleanup(getAttrByName(o.character.get('_id'), "CR"))).toString().toLowerCase()
@@ -407,6 +538,7 @@ on('ready', () => {
             let allLayers = false;
             let source = true;
             let isPrintbutton = false;
+            let isTokenNotesRow = false;
             let isTokenNotesButton = false;
             let isTokenImageButton = false;
             let isCharNotesButton = false;
@@ -629,6 +761,7 @@ on('ready', () => {
                 source = ((keywords.includes("source|false")) ? false : true);
                 isPrintbutton = ((keywords.includes("printbutton|true")) ? true : false);
                 isTokenNotesButton = ((keywords.includes("tokennotesbutton|true")) ? true : false);
+                isTokenNotesRow = ((keywords.includes("tokennotesrow|true")) ? true : false);
                 isTokenImageButton = ((keywords.includes("tokenbutton|true")) ? true : false);
                 isCharNotesButton = ((keywords.includes("charnotesbutton|true")) ? true : false);
                 isBioButton = ((keywords.includes("biobutton|true")) ? true : false);
@@ -789,6 +922,10 @@ customTitle = keywords.match(/minimal\|.*?$/).toString().split("|")[1];
                             }
                         }
             */
+            
+            //qq
+            //log("Number of tokens = " + TCData.length); 
+            
             let filterTCData = TCData;
             let newTCData = [];
 
@@ -832,6 +969,9 @@ customTitle = keywords.match(/minimal\|.*?$/).toString().split("|")[1];
                     TCData = filterTCData
                 }
             });
+            //qq
+            //log("Number of tokens after filtering = " + TCData.length); 
+            
 
 if (scrolling){
         openReport = "<div style='max-height:" + scrolling +"px; overflow-x:hidden; color: #000; border: 1px solid #000; background-color: #fff; box-shadow: 0 0 3px #000; display: block; text-align: left; font-size: 13px; padding: 5px; margin-bottom: 0.25em; font-family: sans-serif; white-space: pre-wrap;'>";
@@ -1025,7 +1165,13 @@ if (sidebar){
                             case "bar3_maxI":
                                 sorter = TCSort.bar3_maxI;
                                 break;
-                            case "cr":
+                             case "currentside":
+                                sorter = TCSort.currentside;
+                                break;
+                             case "currentsideI":
+                                sorter = TCSort.currentsideI;
+                                break;
+                           case "cr":
                                 sorter = TCSort.cr;
                                 break;
                             case "crI":
@@ -1126,6 +1272,7 @@ if (sidebar){
                             characterSheet = ((characterSheetButton) ? "</i> <a title = '" + tc.character.get('name') + "' style = " + buttonStyle + "href='http://journal.roll20.net/character/" + tc.character.get('_id') + "'><b>" + linkBox + "</b></a>" : characterSheet); //" <a style = " + buttonStyle + "href='http://journal.roll20.net/character/" + tc.character.get('_id') + "'>&#128442;</a>"
                             printButton = ((isPrintbutton) ? "<a style = " + printButtonStyle + "title = 'print to chat' href='!RPechochat --" + tc.token.get('name') + "'>w</a>" : "");
                             tokenNotesButton = ((isTokenNotesButton) ? "<a style = " + notesButtonStyle + "title = 'token notes'  href='" + noteRecipient + notesHandout + " --id" + tc.token.get('_id') + "'>T</a>" : "");
+                            tokenNotesRow = ((isTokenNotesRow) ? "<a style = " + rowButtonStyle + "title = 'token notes'  href='" + noteRecipient + notesHandout + " --id" + tc.token.get('_id') + "'><img src ='https://files.d20.io/images/30616033/HzIFwCZvFUEhv0D5E3Nk6A/thumb.png'style = 'float:right; width:100px; background-repeat: repeat-x; height:10px; !important'></a>" : "");
                             charNotesButton = ((isCharNotesButton) ? "<a style = " + notesButtonStyle + " href='" + noteRecipient + notesHandout + " --charnote --id" + tc.token.get('_id') + "'>C</a>" : "");
                             bioButton = ((isBioButton) ? "<a style = " + notesButtonStyle + "title = 'bio' href='" + noteRecipient + notesHandout + " --bio --id" + tc.token.get('_id') + "'>B</a>" : "");
                             avatarButton = ((isAvatarButton) ? "<a style = " + notesButtonStyle + "title = 'avatar'  href='" + noteRecipient + notesHandout + " --avatar --id" + tc.token.get('_id') + "'>A</a>" : "");
@@ -1136,7 +1283,7 @@ if (sidebar){
 
 
 
-                            noteButtons = tokenImageButton + tokenNotesButton + charNotesButton + bioButton + avatarButton + tooltipButton + imageButton;
+                            noteButtons = tokenNotesRow + tokenImageButton + tokenNotesButton + charNotesButton + bioButton + avatarButton + tooltipButton + imageButton;
 
                             if (compact === false) {
                                 tokenGraphicHeight = 37;
@@ -1196,11 +1343,13 @@ if (sidebar){
                             }
 
 
+
                             if (allLayers === true) {
                                 lines = lines + "<div style='background-color: #eee; margin-top:6px; min-height:" + tokenGraphicHeight + "px; padding: 0px 5px;'><div style = 'float:left;'><a style = " + buttonStyle + " href='!RPpingall " + tc.token.get('_id') + "'><img style = 'height:" + tokenGraphicHeight + "px;float:left;margin-right:5px;margin-bottom:-5px;' src='" + tc.token.get('imgsrc') + "'></img></a></div>" + printButton + noteButtons + "<b>" + specificLayer(tc.token.get('_id')) + "<a style = " + buttonStyle + " href='!RPpinggm " + tc.token.get('_id') + "'>" + tc.token.get('name') + "</a></b>" + differentName + characterSheet + secondline + "</div>";
                             } else {
                                 lines = lines + "<div style='background-color: #eee; margin-top:6px; min-height:" + tokenGraphicHeight + "px; padding: 0px 5px;'><div style = 'float:left;'><a style = " + buttonStyle + " href='!RPpingall " + tc.token.get('_id') + "'><img style = 'height:" + tokenGraphicHeight + "px;float:left;margin-right:5px;margin-bottom:-5px;' src='" + tc.token.get('imgsrc') + "'></img></a></div>" + printButton + noteButtons + "<b><a style = " + buttonStyle + " href='!RPpinggm " + tc.token.get('_id') + "'>" + tc.token.get('name') + "</a></b>" + differentName + characterSheet + secondline + "</div>";
                             }
+
 
                             if (attributes[0].match(/^[t|c]\|/)) {
                                 attributes.forEach(a => {
@@ -1266,10 +1415,13 @@ if (sidebar){
                                         } else {
 
                                             if (undefined === tc.character.get(attribute)) {
+                                                if (attribute.endsWith(",max")) {
+                                                value = getAttrByName(cId, attribute.slice(0, -4), "max");
+                                                } else {
                                                 value = getAttrByName(cId, attribute);
+                                                }
                                             } else {
                                                 value = tc.character.get(attribute);
-
                                             }
 
 

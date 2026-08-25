@@ -1,0 +1,16 @@
+{
+  "name": "libSmartAttributes",
+  "version": "0.0.3",
+  "description": "libSmartAttributes provides an interface for managing beacon attributes in a slightly smarter way.",
+  "authors": "GUD Team",
+  "roll20userid": "8705027",
+  "dependencies": [],
+  "modifies": {},
+  "conflicts": [],
+  "script": "libSmartAttributes.js",
+  "useroptions": [],
+  "previousversions": [
+    "0.0.2",
+    "0.0.1"
+  ]
+}

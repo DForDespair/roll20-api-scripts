@@ -7,57 +7,18 @@ var CharSheetUtils = (() => {
 
   return class {
     /**
-     * Attempts to force a calculated attribute to be corrected by
-     * setting it.
-     * @param {Character} character
-     * @param {string} attr
-     */
-    static forceAttrCalculation(character, attr) {
-      // Attempt to force the calculation of the attribute by setting it.
-      createObj('attribute', {
-        _characterid: character.get('_id'),
-        name: attr,
-        current: -9999
-      });
-
-      // Then try again.
-      return CharSheetUtils.getSheetAttr(character, attr)
-      .then(result => {
-        if(_.isNumber(result))
-          return result;
-        else
-          log('Could not calculate attribute: ' + attr + ' - ' + result);
-      });
-    }
-
-    /**
      * Asynchronously gets the value of a character sheet attribute.
      * @param  {Character} character
      * @param  {string} attr
      * @return {Promise<number>}
      *         Contains the value of the attribute.
      */
-    static getSheetAttr(character, attr) {
+    static async getSheetAttr(character, attr) {
       if(attr.includes('/'))
         return CharSheetUtils.getSheetRepeatingAttr(character, attr);
       else {
-        let rollExpr = '@{' + character.get('name') + '|' + attr + '}';
-        return CharSheetUtils.rollAsync(rollExpr)
-        .then((roll) => {
-          if(roll)
-            return roll.total;
-          else
-            throw new Error('Could not resolve roll expression: ' + rollExpr);
-        })
-        .then(value => {
-          if(_.isNumber(value))
-            return value;
-
-          // If the attribute is autocalculated, but could its current value
-          // could not be resolved, try to force it to calculate its value as a
-          // last-ditch effort.
-          else
-            return CharSheetUtils.forceAttrCalculation(character, attr);
+        return getSheetItem(character.id, attr).then((value) => {
+          return value;
         });
       }
     }
@@ -74,6 +35,8 @@ var CharSheetUtils = (() => {
      */
     static getSheetRepeatingAttr(character, attr) {
       let parts = attr.split('/');
+      if(parts.length < 4) return;
+
       let sectionName = parts[0];
       let nameFieldName = parts[1];
       let nameFieldValue = parts[2].toLowerCase();
@@ -161,5 +124,40 @@ var CharSheetUtils = (() => {
         });
       });
     }
+
+    static send(text) {
+      sendChat('API', '' + `<div>${text}</div>`, null, {noarchive:true});
+    }
+
+    static async handleInput(msg) {
+      let args = msg.content.split(' ');
+      let command = args.shift().substring(1);
+      let extracommand = args.shift();
+
+      if (command === 'roll') {
+        let t = await CharSheetUtils.rollAsync(extracommand);
+        CharSheetUtils.send(t);
+      }
+
+      else if(command === 'getattr') {
+        if(!msg.selected) return;
+        for (const s of msg.selected) {
+          if (s._type !== 'graphic') continue;
+
+          let token = getObj('graphic', s._id);
+          if (!token) continue;
+          let character =  getObj('character', token.get('represents'));
+
+          let t = await CharSheetUtils.getSheetAttr(character, extracommand);
+          CharSheetUtils.send(t);
+        }
+      }
+    }
   };
 })();
+
+on('ready',function() {
+  'use strict';
+
+  on('chat:message', CharSheetUtils.handleInput);
+});

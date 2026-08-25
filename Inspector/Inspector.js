@@ -3,8 +3,8 @@
 Name			:	Inspector
 GitHub			:	
 Roll20 Contact	:	timmaugh
-Version			:	1.0.2
-Last Update		:	3/17/2023
+Version			:	1.0.4
+Last Update		:	27 DEC 2025
 =========================================================
 */
 var API_Meta = API_Meta || {};
@@ -17,10 +17,10 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
     const apiproject = 'Inspector';
     const apilogo = `https://i.imgur.com/N9swrPX.png`; // black for light backgrounds
     const apilogoalt = `https://i.imgur.com/xFOQhK5.png`; // white for dark backgrounds
-    const version = '1.0.2';
+    const version = '1.0.4';
     const schemaVersion = 0.1;
     API_Meta[apiproject].version = version;
-    const vd = new Date(1679073548744);
+    const vd = new Date(1766852906054);
     const versionInfo = () => {
         log(`\u0166\u0166 ${apiproject} v${API_Meta[apiproject].version}, ${vd.getFullYear()}/${vd.getMonth() + 1}/${vd.getDate()} \u0166\u0166 -- offset ${API_Meta[apiproject].offset}`);
     };
@@ -353,7 +353,7 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
     };
     const getTipFromObjForID = (obj) => {
         let o = simpleObj(obj);
-        let contents = validTypes[o._type](o);
+        let contents = (validTypes[o._type] || validTypes.default)(o);
         let tipHeader = contents.header || 'Info';
         let formattedContent = Object.keys(contents)
             .filter(k => !['header', 'id'].includes(k.toLowerCase()))
@@ -443,7 +443,8 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
     const escapePreserveLineBreaks = (s) => {
         if (s && s.length) {
             let aboutuuid = generateUUID();
-            return HE(s.replace(/\n/g, aboutuuid)).replace(new RegExp(aboutuuid, 'g'), '<br>');
+            return HE(s.replace(/\n/g, aboutuuid))
+                .replace(new RegExp(aboutuuid, 'g'), '<br>');
         }
         return s;
     };
@@ -603,7 +604,19 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
                 Type: o.barrierType,
                 OneWay: o.oneWayReversed,
                 Control: o.controlledby.split(/\s*,\s*/).map(p => p.toLowerCase() === 'all' ? 'All' : (getObj('player', p) || { get: () => p || 'Unknown' }).get('displayname')).join(', '),
-
+            }
+        },
+        'pathv2': (o) => {
+            return {
+                header: o._type.toUpperCase(),
+                ID: o._id,
+                Page: (getObj('page', o._pageid) || { get: () => o._pageid || 'Unknown' }).get('name'),
+                Layer: o.layer,
+                Position: `(${Math.round(o.x)}, ${Math.round(o.y)})`,
+                Shape: o.shape,
+                Type: o.barrierType,
+                OneWay: o.oneWayReversed,
+                Control: o.controlledby.split(/\s*,\s*/).map(p => p.toLowerCase() === 'all' ? 'All' : (getObj('player', p) || { get: () => p || 'Unknown' }).get('displayname')).join(', '),
             }
         },
         'text': (o) => {
@@ -657,6 +670,13 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
                 ID: o._id,
                 Name: o.name,
                 SubKeys: `<br>${o.subkeys.join('<br>')}`
+            }
+        },
+        'default': (o) => {
+            return {
+                header: `UNKOWN TYPE: ${o._type || 'missing'}`,
+                ID: o._id,
+                Props: Object.keys(o).join(', ')
             }
         }
     };
@@ -832,7 +852,7 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
             graphic: (p) => Messenger.Button({ type: '!', elem: `!about --typefor type=graphic for=${p.name}`, label: html.tip('P', 'Graphics'), css: localCSS.relatedLink }),
             path: (p) => Messenger.Button({ type: '!', elem: `!about --typefor type=path for=${p.name}`, label: html.tip('Y', 'Paths'), css: localCSS.relatedLink }),
             text: (p) => Messenger.Button({ type: '!', elem: `!about --typefor type=text for=${p.name}`, label: html.tip('n', 'Text'), css: localCSS.relatedLink }),
-            door: (p) => Messenger.Button({ type: '!', elem: `!about --typefor type=door for=${p.name}`, label: html.tip('h', 'Doors'), css: { ...localCSS.relatedLink, ...{'font-family': 'Pictos Three'} } }),
+            door: (p) => Messenger.Button({ type: '!', elem: `!about --typefor type=door for=${p.name}`, label: html.tip('h', 'Doors'), css: { ...localCSS.relatedLink, ...{ 'font-family': 'Pictos Three' } } }),
             window: (p) => Messenger.Button({ type: '!', elem: `!about --typefor type=window for=${p.name}`, label: html.tip('t', 'Windows'), css: { ...localCSS.relatedLink, ...{ 'font-family': 'Pictos Custom' } } })
         },
         rollabletable: {
@@ -991,7 +1011,6 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
             if (potentials.bytype.hasOwnProperty('player (gm)')) potentials.bytype.player = [...(potentials.bytype.player || []), ...potentials.bytype['player (gm)']];
             if (potentials.obj.length === 1) {
                 parent = potentials.obj[0];
-                log(JSON.stringify(parent, undefined, 2));
                 settype = childval === 'repeating' && argObj.list ? 'list' : parent._type;
             } else {
                 potparenttypes = getParentsForChildrenOfType(childval);
@@ -1187,7 +1206,7 @@ const Inspector = (() => { // eslint-disable-line no-unused-vars
     };
     const handleInput = (msg) => {
         if (!msg.type === 'api' || !testConstructs(msg.content).length) return;
-        let wto = msg.who.replace(/\s\(gm\)$/i, '');
+        let wto = /^![^\s\(]+\(chat\)/.test(msg.content) ? '' : msg.who.replace(/\s\(gm\)$/i, '');
         if (!(playerIsGM(msg.playerid) || manageState.get('playersCanUse'))) {
             failHandler(wto);
             return;
